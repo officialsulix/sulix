@@ -2,6 +2,9 @@
 # Point the COSMIC session at a SuliX wallpaper.
 #   sulix-wallpaper              list names
 #   sulix-wallpaper bg-ndg.png   use that file
+#   sulix-wallpaper --match-mode switch pools if COSMIC changed between light and dark
+#
+# The pools are /usr/share/sulix/theme/pool-{light,dark}.txt. The first line is the default.
 set -euo pipefail
 
 bgdir=/usr/share/backgrounds/sulix
@@ -15,6 +18,25 @@ if [[ $# -lt 1 ]]; then
   exit 0
 fi
 
+conf="${XDG_CONFIG_HOME:-${HOME}/.config}/cosmic"
+
+# Read a COSMIC setting: the user's value, else the system default.
+setting() {
+  cat "${conf}/$1" 2>/dev/null || cat "/usr/share/cosmic/$1" 2>/dev/null || true
+}
+
+if [[ "$1" == --match-mode ]]; then
+  mode=light
+  [[ "$(setting com.system76.CosmicTheme.Mode/v1/is_dark)" == true ]] && mode=dark
+  pool="/usr/share/sulix/theme/pool-${mode}.txt"
+  current=$(setting com.system76.CosmicBackground/v1/all | sed -n 's/.*Path("\(.*\)").*/\1/p')
+  # Leave the user's own pictures, colours and per-screen wallpapers alone.
+  [[ "$(setting com.system76.CosmicBackground/v1/same-on-all)" == true ]] || exit 0
+  [[ "$current" == "${bgdir}/"* ]] || exit 0
+  if grep -qxF "${current##*/}" "$pool"; then exit 0; fi
+  set -- "$(head -n 1 "$pool")"
+fi
+
 name=$1
 src="${bgdir}/${name}"
 if [[ ! -f "$src" ]]; then
@@ -22,7 +44,7 @@ if [[ ! -f "$src" ]]; then
   exit 1
 fi
 
-cfg="${XDG_CONFIG_HOME:-${HOME}/.config}/cosmic/com.system76.CosmicBackground/v1"
+cfg="${conf}/com.system76.CosmicBackground/v1"
 mkdir -p "$cfg"
 cat > "${cfg}/all" << EOF
 (

@@ -1,0 +1,6 @@
+[Unit]
+Description=Use a wallpaper from the matching SuliX pool
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sulix-wallpaper --match-mode

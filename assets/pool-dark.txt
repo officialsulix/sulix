@@ -1,5 +1,0 @@
-bg-drkblu.png
-bg-grn.png
-bg-ndg.png
-bg-pnk.png
-bg-yllwgrn.png
