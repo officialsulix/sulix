@@ -1,0 +1,101 @@
+#!/bin/bash
+# Extract the Fedora COSMIC live root, apply the SuliX overlay, pack EROFS.
+# Run under fakeroot so original owners and this overlay's root ownership survive.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SRC=${SRC:-${ROOT}/iso-work/iso-tree/LiveOS/squashfs.img}
+ROOTFS=${ROOTFS:-${ROOT}/work/build/rootfs}
+OUT=${OUT:-${ROOT}/work/build/squashfs.img}
+
+if [[ ! -f "$SRC" ]]; then
+  echo "live root image not found: ${SRC}" >&2
+  exit 1
+fi
+
+if [[ "${SULIX_REUSE_ROOTFS:-}" == 1 && -f "${ROOTFS}/usr/lib/os-release" ]]; then
+  echo "reusing extracted root at ${ROOTFS}"
+else
+  echo "extracting ${SRC}"
+  rm -rf "$ROOTFS"
+  mkdir -p "$ROOTFS"
+  fsck.erofs --extract="$ROOTFS" --preserve --xattrs --overwrite "$SRC"
+fi
+
+echo "applying overlay"
+cp -a "${ROOT}/overlay/." "${ROOTFS}/"
+
+install -d \
+  "${ROOTFS}/usr/share/pixmaps" \
+  "${ROOTFS}/usr/share/icons/hicolor/256x256/apps" \
+  "${ROOTFS}/usr/share/icons/hicolor/48x48/apps"
+convert "${ROOT}/assets/logo.png" -resize 256x256 \
+  "${ROOTFS}/usr/share/icons/hicolor/256x256/apps/sulix-logo.png"
+convert "${ROOT}/assets/logo.png" -resize 48x48 \
+  "${ROOTFS}/usr/share/icons/hicolor/48x48/apps/sulix-logo.png"
+cp -f "${ROOT}/assets/logo.png" "${ROOTFS}/usr/share/pixmaps/sulix-logo.png"
+
+rm -f "${ROOTFS}/etc/skel/.config/cosmic/com.system76.CosmicTheme.Mode/v1/sulix.ron"
+
+if [[ ! -L "${ROOTFS}/etc/hostname" ]]; then
+  printf '%s\n' sulix > "${ROOTFS}/etc/hostname"
+fi
+if [[ ! -e "${ROOTFS}/etc/motd" || -f "${ROOTFS}/etc/motd" ]]; then
+  cat > "${ROOTFS}/etc/motd" << 'EOF'
+SuliX 45 (COSMIC)
+Fedora 45 base. SELinux stays on.
+EOF
+fi
+
+livesys="${ROOTFS}/usr/libexec/livesys/livesys-main"
+sed -i 's/hostnamectl set-hostname "localhost-live"/hostnamectl set-hostname "sulix-live"/' "$livesys"
+if ! grep -q 'sulix/brand-live-session' "$livesys"; then
+  python3 - "$livesys" << 'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+needle = "chown -R liveuser:liveuser /home/liveuser/\n"
+hook = (
+    "if [ -x /usr/libexec/sulix/brand-live-session ]; then\n"
+    "  /usr/libexec/sulix/brand-live-session\n"
+    "fi\n"
+)
+if needle not in text:
+    sys.exit("livesys-main has no liveuser chown hook point")
+path.write_text(text.replace(needle, hook + needle, 1))
+PY
+fi
+
+chmod 755 \
+  "${ROOTFS}/usr/libexec/sulix/brand-live-session" \
+  "${ROOTFS}/usr/bin/sulix-wallpaper" \
+  "$livesys"
+
+# Overlay files come from the build user. Record them as root inside fakeroot.
+chown -R 0:0 \
+  "${ROOTFS}/usr/lib/os-release" \
+  "${ROOTFS}/usr/lib/sulix-release" \
+  "${ROOTFS}/usr/libexec/sulix" \
+  "${ROOTFS}/usr/bin/sulix-wallpaper" \
+  "${ROOTFS}/usr/share/sulix" \
+  "${ROOTFS}/usr/share/backgrounds/sulix" \
+  "${ROOTFS}/usr/share/pixmaps/sulix-logo.png" \
+  "${ROOTFS}/usr/share/icons/hicolor/256x256/apps/sulix-logo.png" \
+  "${ROOTFS}/usr/share/icons/hicolor/48x48/apps/sulix-logo.png" \
+  "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/all" \
+  "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/same-on-all" \
+  "${ROOTFS}/etc/skel/.config/cosmic" \
+  "${ROOTFS}/etc/hostname" \
+  "${ROOTFS}/etc/motd"
+
+ctx="${ROOTFS}/etc/selinux/targeted/contexts/files/file_contexts"
+mkdir -p "$(dirname "$OUT")"
+rm -f "$OUT"
+echo "packing ${OUT}"
+if [[ -f "$ctx" ]]; then
+  mkfs.erofs -b4096 -zlz4hc,9 --file-contexts="$ctx" "$OUT" "$ROOTFS"
+else
+  echo "warning: no file_contexts; SELinux labels will be missing" >&2
+  mkfs.erofs -b4096 -zlz4hc,9 "$OUT" "$ROOTFS"
+fi
+echo "rootfs image $(du -h "$OUT" | awk '{print $1}')"

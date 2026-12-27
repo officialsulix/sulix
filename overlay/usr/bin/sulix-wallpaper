@@ -1,0 +1,39 @@
+#!/bin/bash
+# Point the COSMIC session at a SuliX wallpaper.
+#   sulix-wallpaper              list names
+#   sulix-wallpaper bg-ndg.png   use that file
+set -euo pipefail
+
+bgdir=/usr/share/backgrounds/sulix
+if [[ ! -d "$bgdir" ]]; then
+  echo "missing ${bgdir}" >&2
+  exit 1
+fi
+
+if [[ $# -lt 1 ]]; then
+  ls -1 "$bgdir"
+  exit 0
+fi
+
+name=$1
+src="${bgdir}/${name}"
+if [[ ! -f "$src" ]]; then
+  echo "no such wallpaper: ${name}" >&2
+  exit 1
+fi
+
+cfg="${XDG_CONFIG_HOME:-${HOME}/.config}/cosmic/com.system76.CosmicBackground/v1"
+mkdir -p "$cfg"
+cat > "${cfg}/all" << EOF
+(
+    output: "all",
+    source: Path("${src}"),
+    filter_by_theme: #true,
+    rotation_frequency: 3600,
+    filter_method: Lanczos,
+    scaling_mode: Zoom,
+    sampling_method: Alphanumeric,
+)
+EOF
+printf '%s\n' true > "${cfg}/same-on-all"
+echo "${name}"
