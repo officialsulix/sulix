@@ -2,9 +2,10 @@
 # Extract the Fedora COSMIC live root, apply the SuliX overlay, pack EROFS.
 # Run under fakeroot so original owners and this overlay's root ownership survive.
 set -euo pipefail
+umask 022
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SRC=${SRC:-${ROOT}/iso-work/iso-tree/LiveOS/squashfs.img}
+SRC=${SRC:-${ROOT}/work/build/base-squashfs.img}
 ROOTFS=${ROOTFS:-${ROOT}/work/build/rootfs}
 OUT=${OUT:-${ROOT}/work/build/squashfs.img}
 
@@ -23,7 +24,8 @@ else
 fi
 
 echo "applying overlay"
-cp -a "${ROOT}/overlay/." "${ROOTFS}/"
+# Not cp -a: that also copies the build user's folder permissions onto /usr and /etc.
+rsync -rlE "${ROOT}/overlay/" "${ROOTFS}/"
 
 install -d \
   "${ROOTFS}/usr/share/pixmaps" \
@@ -88,14 +90,16 @@ chown -R 0:0 \
   "${ROOTFS}/etc/hostname" \
   "${ROOTFS}/etc/motd"
 
+# Same compression as Fedora's own live image.
+COMPRESS=${COMPRESS:-lzma,level=6}
 ctx="${ROOTFS}/etc/selinux/targeted/contexts/files/file_contexts"
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
 echo "packing ${OUT}"
 if [[ -f "$ctx" ]]; then
-  mkfs.erofs -b4096 -zlz4hc,9 --file-contexts="$ctx" "$OUT" "$ROOTFS"
+  mkfs.erofs -b4096 -C1048576 -z"$COMPRESS" --file-contexts="$ctx" "$OUT" "$ROOTFS"
 else
   echo "warning: no file_contexts; SELinux labels will be missing" >&2
-  mkfs.erofs -b4096 -zlz4hc,9 "$OUT" "$ROOTFS"
+  mkfs.erofs -b4096 -C1048576 -z"$COMPRESS" "$OUT" "$ROOTFS"
 fi
 echo "rootfs image $(du -h "$OUT" | awk '{print $1}')"

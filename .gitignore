@@ -1,0 +1,4 @@
+/iso-work/
+/work/*
+!/work/Fedora-Spins-45-1.4-x86_64-CHECKSUM
+!/work/SHA256SUMS

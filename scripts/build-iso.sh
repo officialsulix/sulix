@@ -1,91 +1,106 @@
 #!/bin/bash
-# Rebuild a bootable SuliX live ISO from the extracted Fedora 45 COSMIC tree.
+# Build a bootable SuliX live ISO from the official Fedora 45 COSMIC live ISO.
 #
 #   ./scripts/build-iso.sh
 #
-# Needs: fakeroot, fsck.erofs, mkfs.erofs, xorriso, convert
-# Reads:  iso-work/iso-tree  (Fedora COSMIC live tree plus its EROFS root)
-# Writes: work/SuliX-45-COSMIC-x86_64.iso
+# Needs: fakeroot, fsck.erofs, mkfs.erofs, xorriso, implantisomd5, convert,
+#        python3, rsync, curl
+# Reads:  the Fedora ISO (fetched and verified by fetch-base.sh), overlay, assets
+# Writes: work/SuliX-45-COSMIC-x86_64.iso and its .sha256
+#
+# Set SRC to use a different live root image, for example one changed by hand:
+#   SRC=$PWD/iso-work/squashfs-orig.img ./scripts/build-iso.sh
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=${ROOT}/work/build
-STAGE=${BUILD}/iso-tree
+BASE_ISO=${ROOT}/work/base/Fedora-COSMIC-Live-45-1.4.x86_64.iso
+BASE_VOLID=Fedora-CSMC-Live-45
 VOLID=SULIX_45_COSMIC
 OUT=${ROOT}/work/SuliX-45-COSMIC-x86_64.iso
-BASE_ISO=${ROOT}/work/.sulix-mkisofs.iso
 
-for cmd in fakeroot fsck.erofs mkfs.erofs xorriso convert python3 rsync; do
+for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl; do
   command -v "$cmd" >/dev/null || { echo "missing ${cmd}" >&2; exit 1; }
 done
-[[ -d ${ROOT}/iso-work/iso-tree/boot/grub2 ]] || { echo "iso-work/iso-tree is incomplete" >&2; exit 1; }
-[[ -f "$BASE_ISO" ]] || { echo "missing ${BASE_ISO} (needed for the hybrid system area)" >&2; exit 1; }
 
+bash "${ROOT}/scripts/fetch-base.sh"
+mkdir -p "$BUILD"
+
+if [[ -z "${SRC:-}" ]]; then
+  SRC=${BUILD}/base-squashfs.img
+  rm -f "$SRC"
+  xorriso -osirrox on -indev "$BASE_ISO" \
+    -extract /LiveOS/squashfs.img "$SRC" 2>/dev/null
+fi
+export SRC
 export ROOTFS=${BUILD}/rootfs
-fakeroot -- bash "${ROOT}/scripts/stage-rootfs.sh"
+OUT_IMG=${BUILD}/squashfs.img
+OUT=$OUT_IMG fakeroot -- bash "${ROOT}/scripts/stage-rootfs.sh"
 
-echo "staging ISO tree"
-rm -rf "$STAGE"
-mkdir -p "$STAGE"
-rsync -a --exclude 'LiveOS/squashfs.img' "${ROOT}/iso-work/iso-tree/" "${STAGE}/"
-install -d "${STAGE}/LiveOS"
-mv -f "${BUILD}/squashfs.img" "${STAGE}/LiveOS/squashfs.img"
-
-grub_src=${STAGE}/boot/grub2/grub.cfg.bak
-[[ -f "$grub_src" ]] || grub_src=${STAGE}/boot/grub2/grub.cfg
+echo "rebranding the boot menu"
+base_cfg=${BUILD}/grub.base.cfg
+cfg=${BUILD}/grub.cfg
+rm -f "$base_cfg" "$cfg"
+xorriso -osirrox on -indev "$BASE_ISO" -extract /boot/grub2/grub.cfg "$base_cfg" 2>/dev/null
 sed \
   -e 's/set default="1"/set default="0"/' \
-  -e 's/Fedora-CSMC-Live-45/SULIX_45_COSMIC/g' \
-  -e 's/Start Fedora-COSMIC-Live in basic graphics mode/Start SuliX in basic graphics mode/' \
-  -e 's/Test this media \& start Fedora-COSMIC-Live/Test this media \& start SuliX/' \
-  -e 's/Start Fedora-COSMIC-Live/Start SuliX/' \
-  -e 's/ selinux=0//g' \
-  "$grub_src" > "${STAGE}/boot/grub2/grub.cfg"
-
-if grep -R -n --binary-files=without-match --exclude-dir=LiveOS 'Fedora-CSMC-Live-45' "$STAGE" >&2; then
-  echo "volume label still referenced in the ISO tree" >&2
+  -e "s/${BASE_VOLID}/${VOLID}/g" \
+  -e 's/Fedora-COSMIC-Live/SuliX/g' \
+  "$base_cfg" > "$cfg"
+if grep -qE "${BASE_VOLID}|Fedora-COSMIC-Live|selinux=0" "$cfg"; then
+  echo "boot menu still has Fedora names or selinux=0" >&2
   exit 1
 fi
-grep -q 'root=live:CDLABEL=SULIX_45_COSMIC' "${STAGE}/boot/grub2/grub.cfg"
-grep -q 'selinux=0' "${STAGE}/boot/grub2/grub.cfg" && { echo "selinux=0 is still on the kernel command line" >&2; exit 1; }
+grep -q "root=live:CDLABEL=${VOLID}" "$cfg" || { echo "boot menu does not point at ${VOLID}" >&2; exit 1; }
 
-dd if="$BASE_ISO" of="${BUILD}/system-area.img" bs=512 count=16 status=none
-
+# Start from Fedora's ISO and replay its boot setup, so xorriso writes boot
+# records and a partition table that fit the new image. Copying the first
+# sectors of another ISO leaves them pointing at the wrong place, and the
+# result does not start from a USB stick.
 echo "writing ${OUT}"
-rm -f "$OUT"
-xorriso -as mkisofs \
-  -o "$OUT" \
-  -V "$VOLID" \
-  -iso-level 3 \
-  -r -J \
-  -G "${BUILD}/system-area.img" \
-  -c '/boot.catalog' \
-  -b '/[BOOT]/1-Boot-NoEmul.img' \
-  -no-emul-boot \
-  -boot-load-size 4 \
-  -boot-info-table \
-  -eltorito-alt-boot \
-  -e '/[BOOT]/2-Boot-NoEmul.img' \
-  -no-emul-boot \
-  -boot-load-size 61440 \
-  "$STAGE"
+rm -f "$OUT" "${OUT}.sha256"
+xorriso -indev "$BASE_ISO" -outdev "$OUT" \
+  -boot_image any replay \
+  -volid "$VOLID" \
+  -map "$cfg" /boot/grub2/grub.cfg \
+  -map "$OUT_IMG" /LiveOS/squashfs.img \
+  -chown 0 /boot/grub2/grub.cfg /LiveOS/squashfs.img -- \
+  -chgrp 0 /boot/grub2/grub.cfg /LiveOS/squashfs.img -- \
+  -chmod 0644 /boot/grub2/grub.cfg /LiveOS/squashfs.img --
 
-check=${BUILD}/grub.check.cfg
-xorriso -osirrox on -indev "$OUT" -extract /boot/grub2/grub.cfg "$check" >/dev/null
-vol=$(xorriso -indev "$OUT" -pvd_info 2>/dev/null | awk -F: '/Volume Id/{gsub(/ /,"",$2); print $2}')
-if [[ "$vol" != "$VOLID" ]]; then
-  echo "volume id is '${vol}', expected ${VOLID}" >&2
-  exit 1
-fi
-if ! grep -q "root=live:CDLABEL=${VOLID}" "$check"; then
-  echo "grub CDLABEL does not match ${VOLID}" >&2
-  exit 1
-fi
-if ! xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null | grep -q 'El Torito boot img'; then
+# "Test this media" in the boot menu needs this checksum.
+implantisomd5 "$OUT" >/dev/null
+
+echo "checking ${OUT}"
+python3 - "$OUT" "$VOLID" << 'PY'
+import struct, sys
+path, volid = sys.argv[1:]
+with open(path, "rb") as f:
+    f.seek(32768 + 40)
+    found = f.read(32).decode("ascii").strip()
+    if found != volid:
+        sys.exit(f"volume id is '{found}', expected {volid}")
+    f.seek(512)
+    if f.read(8) != b"EFI PART":
+        sys.exit("ISO has no GPT, so it will not start from USB in UEFI mode")
+    esp = bytes.fromhex("28732ac11ff8d211ba4b00a0c93ec93b")
+    f.seek(1024)
+    starts = [struct.unpack("<Q", e[32:40])[0]
+              for e in (f.read(128) for _ in range(128)) if e[:16] == esp]
+    if not starts:
+        sys.exit("ISO has no EFI partition")
+    f.seek(starts[0] * 512)
+    sector = f.read(512)
+    if b"FAT" not in sector or sector[510:] != b"\x55\xaa":
+        sys.exit("the EFI partition entry does not point at a FAT filesystem")
+PY
+xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null | grep 'El Torito boot img' >/dev/null || {
   echo "ISO has no El Torito boot image" >&2
   exit 1
-fi
+}
+checkisomd5 "$OUT" >/dev/null || { echo "media checksum does not match" >&2; exit 1; }
+(cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
-rm -rf "$ROOTFS"
+rm -rf "$ROOTFS" "$OUT_IMG" "${BUILD}/base-squashfs.img"
 echo "built ${OUT}"
 ls -lh "$OUT"
