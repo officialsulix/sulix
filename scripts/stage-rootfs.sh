@@ -25,7 +25,8 @@ fi
 
 echo "applying overlay"
 # Not cp -a: that also copies the build user's folder permissions onto /usr and /etc.
-rsync -rlE "${ROOT}/overlay/" "${ROOTFS}/"
+# Fixed modes, so private files here don't become unreadable wallpapers in SuliX.
+rsync -rl --chmod=D755,F644 "${ROOT}/overlay/" "${ROOTFS}/"
 
 install -d \
   "${ROOTFS}/usr/share/pixmaps" \

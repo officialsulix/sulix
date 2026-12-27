@@ -6,7 +6,7 @@
 # Needs: fakeroot, fsck.erofs, mkfs.erofs, xorriso, implantisomd5, convert,
 #        python3, rsync, curl
 # Reads:  the Fedora ISO (fetched and verified by fetch-base.sh), overlay, assets
-# Writes: work/SuliX-45-COSMIC-x86_64.iso and its .sha256
+# Writes: work/SuliX-x86_64.v2.5.0.iso and its .sha256
 #
 # Set SRC to use a different live root image, for example one changed by hand:
 #   SRC=$PWD/iso-work/squashfs-orig.img ./scripts/build-iso.sh
@@ -17,7 +17,8 @@ BUILD=${ROOT}/work/build
 BASE_ISO=${ROOT}/work/base/Fedora-COSMIC-Live-45-1.4.x86_64.iso
 BASE_VOLID=Fedora-CSMC-Live-45
 VOLID=SULIX_45_COSMIC
-OUT=${ROOT}/work/SuliX-45-COSMIC-x86_64.iso
+VERSION=2.5.0
+OUT=${ROOT}/work/SuliX-x86_64.v${VERSION}.iso
 
 for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl; do
   command -v "$cmd" >/dev/null || { echo "missing ${cmd}" >&2; exit 1; }

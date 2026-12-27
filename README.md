@@ -16,7 +16,7 @@ Then run this, without sudo:
 ./scripts/build-iso.sh
 ```
 
-The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-45-COSMIC-x86_64.iso`, with its checksum in a `.sha256` file next to it.
+The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.0.iso`, with its checksum in a `.sha256` file next to it. For a new release, change `VERSION` in `scripts/build-iso.sh`.
 
 ## Put it on a USB stick
 
