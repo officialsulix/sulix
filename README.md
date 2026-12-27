@@ -7,7 +7,19 @@ SuliX is a Fedora-based system with the COSMIC desktop. This repo holds the scri
 On Fedora, install the tools once:
 
 ```
-sudo dnf install fakeroot erofs-utils xorriso isomd5sum ImageMagick rsync python3 curl
+sudo dnf install fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl
+```
+
+Or if you're running Ubuntu/Debian, run:
+
+```
+sudo apt install -y fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl
+```
+
+Or Manjaro, CachyOS or Arch:
+
+```
+sudo pacman -s fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl
 ```
 
 Then run this, without sudo:
