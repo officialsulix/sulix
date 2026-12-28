@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to SuliX
+Exec=sulix-welcome --autostart
+Icon=sulix-logo
+OnlyShowIn=COSMIC;
+NoDisplay=true

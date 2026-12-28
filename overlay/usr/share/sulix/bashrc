@@ -1,0 +1,9 @@
+
+# SuliX logo and system details
+alias fastfetch='fastfetch -l /usr/share/important/fastfetch/sulix-fastfetch'
+alias clff='clear && fastfetch -l /usr/share/important/fastfetch/sulix-fastfetch'
+
+# Show them when a terminal opens. Not in scripts or file copies over SSH, which extra text breaks.
+if [[ $- == *i* ]]; then
+  fastfetch
+fi

@@ -1,0 +1,9 @@
+[sulix]
+name=SuliX
+baseurl=https://officialsulix.github.io/sulix/updates/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=0
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-sulix
+skip_if_unavailable=1
+metadata_expire=6h

@@ -1,0 +1,5 @@
+# Timeshift brings this tray helper. It competes with COSMIC's own, so it stays off.
+[Desktop Entry]
+Type=Application
+Name=xapp-sn-watcher
+Hidden=true

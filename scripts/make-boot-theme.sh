@@ -67,9 +67,9 @@ variant() {
   chmod 644 "${out}/$1.plymouth" "$out"/throbber-*
 }
 
-# Fedora's own pictures for the disk password box.
+# Plymouth's own pictures for the disk password box.
 for name in bullet capslock entry keyboard keymap-render lock; do
-  cp "${THEMES}/spinner/${name}.png" "${OUT}/"
+  cp "${ART}/box/${name}.png" "${OUT}/"
 done
 
 spinner loading "$OUT"

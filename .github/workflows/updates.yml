@@ -1,0 +1,38 @@
+# Publishes SuliX's own packages, so computers with SuliX get them as an update.
+# Runs when a new version number in VERSION reaches main, or by hand: Actions > Send out updates > Run workflow.
+name: Send out updates
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: updates
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    environment:
+      name: github-pages
+    steps:
+      - name: Install tools
+        run: dnf -y install --setopt=install_weak_deps=False rpm-build rpm-sign createrepo_c gnupg2 ImageMagick rsync git-core tar gzip
+      - uses: actions/checkout@v4
+      - name: Build the packages
+        run: ./scripts/build-rpms.sh
+      - name: Sign them
+        env:
+          SULIX_SIGNING_KEY: ${{ secrets.SULIX_SIGNING_KEY }}
+        run: ./scripts/sign-updates.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: work/site
+      - uses: actions/deploy-pages@v4

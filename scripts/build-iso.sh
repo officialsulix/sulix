@@ -1,16 +1,19 @@
 #!/bin/bash
 # Build a bootable SuliX live ISO from the official Fedora 45 COSMIC live ISO.
 #
-#   ./scripts/build-iso.sh
+#   sudo ./scripts/build-iso.sh
 #
-# Needs: fakeroot, fsck.erofs, mkfs.erofs, xorriso, implantisomd5, convert,
-#        python3, rsync, curl, cpio, rpm, rpm2cpio
+# Needs: root, fsck.erofs, mkfs.erofs, xorriso, implantisomd5, convert,
+#        python3, rsync, curl, cpio, rpmbuild
 # Reads:  the Fedora ISO (fetched and verified by fetch-base.sh), overlay, assets
 # Writes: work/SuliX-x86_64.v<VERSION>.iso and its .sha256
 #
 # Set SRC to use a different live root image, for example one changed by hand:
-#   SRC=$PWD/iso-work/squashfs-orig.img ./scripts/build-iso.sh
+#   sudo SRC=$PWD/iso-work/squashfs-orig.img ./scripts/build-iso.sh
 set -euo pipefail
+# Some computers set this to give every file the same date. Then the font cache no
+# longer matches the fonts, and SuliX rebuilds it at every start, which is slow.
+unset SOURCE_DATE_EPOCH
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=${ROOT}/work/build
@@ -20,12 +23,13 @@ VERSION=$(cat "${ROOT}/VERSION")
 VOLID=SULIX_${VERSION//./_}
 OUT=${ROOT}/work/SuliX-x86_64.v${VERSION}.iso
 
-for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl cpio rpm rpm2cpio; do
+[[ $EUID -eq 0 ]] || { echo "run this with sudo: it installs packages inside the new system" >&2; exit 1; }
+for cmd in fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl cpio rpmbuild unshare; do
   command -v "$cmd" >/dev/null || { echo "missing ${cmd}" >&2; exit 1; }
 done
 
 bash "${ROOT}/scripts/fetch-base.sh"
-bash "${ROOT}/scripts/fetch-packages.sh"
+bash "${ROOT}/scripts/build-rpms.sh"
 mkdir -p "$BUILD"
 
 if [[ -z "${SRC:-}" ]]; then
@@ -37,7 +41,7 @@ fi
 export SRC
 export ROOTFS=${BUILD}/rootfs
 OUT_IMG=${BUILD}/squashfs.img
-OUT=$OUT_IMG fakeroot -- bash "${ROOT}/scripts/stage-rootfs.sh"
+OUT=$OUT_IMG bash "${ROOT}/scripts/stage-rootfs.sh"
 
 echo "rebranding the boot menu"
 base_cfg=${BUILD}/grub.base.cfg
@@ -116,6 +120,7 @@ xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null | grep 'El Torito boot
 checkisomd5 "$OUT" >/dev/null || { echo "media checksum does not match" >&2; exit 1; }
 (cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
-rm -rf "$ROOTFS" "$OUT_IMG" "$initrd" "${BUILD}/base-squashfs.img"
+rm -rf --one-file-system "$ROOTFS" "$OUT_IMG" "$initrd" "${BUILD}/base-squashfs.img"
+mv "${ROOT}/work/packages.txt" "${OUT%.iso}.packages.txt"
 echo "built ${OUT}"
 ls -lh "$OUT"
