@@ -87,7 +87,17 @@ fi
 bashrc="${ROOTFS}/etc/skel/.bashrc"
 logo=/usr/share/important/fastfetch/sulix-fastfetch
 if ! grep -q '^alias fastfetch=' "$bashrc"; then
-  printf "\n# Show the SuliX logo\nalias fastfetch='fastfetch -l %s'\n" "$logo" >> "$bashrc"
+  cat >> "$bashrc" <<EOF
+
+# SuliX logo and system details
+alias fastfetch='fastfetch -l ${logo}'
+alias clff='clear && fastfetch -l ${logo}'
+
+# Show them when a terminal opens. Not in scripts or file copies over SSH, which extra text breaks.
+if [[ \$- == *i* ]]; then
+  fastfetch
+fi
+EOF
 fi
 
 livesys="${ROOTFS}/usr/libexec/livesys/livesys-main"
