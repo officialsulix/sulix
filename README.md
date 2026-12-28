@@ -3,7 +3,7 @@
 
 SuliX is a Fedora-based system with the COSMIC desktop. This repo holds the scripts, settings and artwork that turn Fedora's official COSMIC live ISO into the SuliX live ISO.
 
-## Build it
+## Option 1: Build it
 
 On Fedora, install the tools once:
 
@@ -30,6 +30,27 @@ Then run this, without sudo:
 ```
 
 The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.2.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
+
+## Option 2: Download it
+
+In this page, click the latest release. There are 2 files. Download them both. Don't move their directories yet.
+
+If you are using Linux, run:
+
+```
+cd ~/Downloads
+cat SuliX-x86_64.v2.5.2.iso.part0 SuliX-x86_64.v2.5.2.iso.part1 > SuliX-x86_64.v2.5.2.iso
+echo "83a983f601063d74e00226b4420483e166d0064d22ea52468d2c73371789930b  SuliX-x86_64.v2.5.2.iso" | sha256sum -c
+```
+
+Or if you're on Windows, run:
+
+```
+cd /d "%USERPROFILE%\Downloads"
+copy /b SuliX-x86_64.v2.5.2.iso.part0+SuliX-x86_64.v2.5.2.iso.part1 SuliX-x86_64.v2.5.2.iso
+certutil -hashfile SuliX-x86_64.v2.5.2.iso SHA256 | findstr /i "83a983f601063d74e00226b4420483e166d0064d22ea52468d2c73371789930b" && echo OK || echo BROKEN, download both parts again
+```
+
 
 ## Put it on a USB stick
 
