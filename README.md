@@ -59,6 +59,10 @@ Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
 - The logo is `overlay/usr/share/important/fastfetch/sulix-fastfetch`. It is made of text characters, so you can change it in a text editor.
 - `overlay/etc/xdg/fastfetch/config.jsonc` points fastfetch at it for every user. New users also get the `fastfetch` and `clff` (clear, then fastfetch) aliases in `.bashrc`, and fastfetch runs when they open a terminal.
 
+## Readme on the live desktop
+
+`overlay/usr/share/sulix/readme.txt` appears as `readme.txt` on the desktop of the live system, not on an installed one. When you add a package to `scripts/packages.txt`, add it there too.
+
 ## Options
 
 - `SRC=/path/to/squashfs.img ./scripts/build-iso.sh` builds from a system image you changed yourself instead of Fedora's.

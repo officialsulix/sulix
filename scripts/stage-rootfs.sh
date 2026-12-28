@@ -38,7 +38,7 @@ grep -v '^#' "${ROOT}/scripts/packages.txt" | while read -r _ path; do
 done
 mapfile -t pkgs < <(awk -v d="${ROOT}/work/packages" '!/^#/ {n = split($2, p, "/"); print d "/" p[n]}' "${ROOT}/scripts/packages.txt")
 rpm --dbpath "$db" --define '_db_backend sqlite' -U --replacepkgs --justdb --noscripts --notriggers --nosignature "${pkgs[@]}"
-rpm --dbpath "$db" --define '_db_backend sqlite' -q fastfetch ImageMagick 7zip
+rpm --dbpath "$db" --define '_db_backend sqlite' -q fastfetch git-core ImageMagick 7zip
 
 echo "applying overlay"
 # Not cp -a: that also copies the build user's folder permissions onto /usr and /etc.

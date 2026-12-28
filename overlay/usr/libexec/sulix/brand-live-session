@@ -20,4 +20,7 @@ if [[ -d /home/liveuser ]]; then
 EOF
     printf '%s\n' true > "${dest}/same-on-all"
   fi
+
+  # livesys sets the owner of the home folder right after this.
+  install -D -m 644 /usr/share/sulix/readme.txt /home/liveuser/Desktop/readme.txt
 fi
