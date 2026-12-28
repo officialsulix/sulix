@@ -32,7 +32,12 @@ The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's che
 
 ## Put it on a USB stick
 
-Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
+Everything on the stick is erased.
+
+- Linux: use Fedora Media Writer ("Select .iso file").
+- Windows: use Rufus, attached to each [release](https://github.com/officialsulix/sulix/releases) from v2.5.1 on. Pick the stick and the ISO, press Start, and choose **DD Image mode** if Rufus asks. The release page has the commands to join the two ISO parts on Windows.
+
+Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 ([source code](https://github.com/pbatard/rufus/tree/v4.16)).
 
 ## What is where
 
