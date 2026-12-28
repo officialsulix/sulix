@@ -29,28 +29,28 @@ Then run this, without sudo:
 ./scripts/build-iso.sh
 ```
 
-The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.2.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
+The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.3.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
 
 ## Option 2: Download it
 
 Open the [latest release](https://github.com/officialsulix/sulix/releases/latest) and download the two files ending in `.part0` and `.part1`. Keep them both in your Downloads folder.
 
-SuliX is split in two because GitHub limits the size of each file. The commands below join the parts into one ISO file and check that it isn't damaged. They are for v2.5.2.
+SuliX is split in two because GitHub limits the size of each file. The commands below join the parts into one ISO file and check that it isn't damaged. They are for v2.5.3.
 
 On Linux, open a terminal and run:
 
 ```
 cd ~/Downloads
-cat SuliX-x86_64.v2.5.2.iso.part0 SuliX-x86_64.v2.5.2.iso.part1 > SuliX-x86_64.v2.5.2.iso
-echo "83a983f601063d74e00226b4420483e166d0064d22ea52468d2c73371789930b  SuliX-x86_64.v2.5.2.iso" | sha256sum -c
+cat SuliX-x86_64.v2.5.3.iso.part0 SuliX-x86_64.v2.5.3.iso.part1 > SuliX-x86_64.v2.5.3.iso
+echo "929bb133a9e44ded7dbe9243132a1744381db193fc9c63aea50d3dc4a2005321  SuliX-x86_64.v2.5.3.iso" | sha256sum -c
 ```
 
 On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
 
 ```
 cd /d "%USERPROFILE%\Downloads"
-copy /b SuliX-x86_64.v2.5.2.iso.part0+SuliX-x86_64.v2.5.2.iso.part1 SuliX-x86_64.v2.5.2.iso
-certutil -hashfile SuliX-x86_64.v2.5.2.iso SHA256 | findstr /i "83a983f601063d74e00226b4420483e166d0064d22ea52468d2c73371789930b" && echo OK || echo BROKEN, download both parts again
+copy /b SuliX-x86_64.v2.5.3.iso.part0+SuliX-x86_64.v2.5.3.iso.part1 SuliX-x86_64.v2.5.3.iso
+certutil -hashfile SuliX-x86_64.v2.5.3.iso SHA256 | findstr /i "929bb133a9e44ded7dbe9243132a1744381db193fc9c63aea50d3dc4a2005321" && echo OK || echo BROKEN, download both parts again
 ```
 
 If the last line ends with `OK`, the ISO is ready. If not, download both parts again.
