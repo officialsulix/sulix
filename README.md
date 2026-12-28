@@ -45,6 +45,12 @@ Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
 | `assets/` | Original artwork |
 | `work/` | Downloads and build output, not stored in git except for the two checksum files |
 
+## Wallpapers and icons
+
+- `overlay/usr/share/sulix/theme/pool-dark.txt` and `pool-light.txt` list the wallpapers for dark and light mode. When someone switches mode, SuliX goes to the first wallpaper in that mode's list, unless the current one is already in it or is their own picture.
+- The first wallpaper on a new system is set in the two `CosmicBackground/v1/all` files. Keep it the same as the first line of `pool-dark.txt`.
+- The icons are [Universe - Blue](https://github.com/pop-os/cosmic-theme-bundles) by Seth Storm Rosenaa for System76, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## Options
 
 - `SRC=/path/to/squashfs.img ./scripts/build-iso.sh` builds from a system image you changed yourself instead of Fedora's.

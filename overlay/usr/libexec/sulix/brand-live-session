@@ -3,9 +3,7 @@
 set -euo pipefail
 
 if [[ -d /home/liveuser ]]; then
-  pool=(bg-ndg.png bg-drkblu.png bg-grn.png bg-pnk.png bg-yllwgrn.png)
-  pick=${pool[RANDOM % ${#pool[@]}]}
-  src="/usr/share/backgrounds/sulix/${pick}"
+  src="/usr/share/backgrounds/sulix/$(head -n 1 /usr/share/sulix/theme/pool-dark.txt)"
   if [[ -f "$src" ]]; then
     dest=/home/liveuser/.config/cosmic/com.system76.CosmicBackground/v1
     mkdir -p "$dest"

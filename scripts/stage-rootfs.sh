@@ -85,6 +85,11 @@ chown -R 0:0 \
   "${ROOTFS}/usr/share/pixmaps/sulix-logo.png" \
   "${ROOTFS}/usr/share/icons/hicolor/256x256/apps/sulix-logo.png" \
   "${ROOTFS}/usr/share/icons/hicolor/48x48/apps/sulix-logo.png" \
+  "${ROOTFS}/usr/share/icons/Universe - Blue" \
+  "${ROOTFS}/usr/lib/systemd/user/sulix-wallpaper.path" \
+  "${ROOTFS}/usr/lib/systemd/user/sulix-wallpaper.service" \
+  "${ROOTFS}/usr/lib/systemd/user/default.target.wants" \
+  "${ROOTFS}/usr/share/cosmic/com.system76.CosmicTk" \
   "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/all" \
   "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/same-on-all" \
   "${ROOTFS}/etc/skel/.config/cosmic" \
