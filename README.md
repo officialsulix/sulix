@@ -28,7 +28,7 @@ Then run this, without sudo:
 ./scripts/build-iso.sh
 ```
 
-The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.1.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
+The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.2.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
 
 ## Put it on a USB stick
 
@@ -52,8 +52,9 @@ Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 
 | `assets/` | Original artwork |
 | `work/` | Downloads and build output, not stored in git except for the two checksum files |
 
-## Wallpapers and icons
+## Wallpapers, icons and font
 
+- The font for menus, windows and apps is [Inter](https://rsms.me/inter/) by Rasmus Andersson, licensed under the SIL Open Font License 1.1. It is set in `overlay/usr/share/cosmic/com.system76.CosmicTk/v1/interface_font`. People can pick another one in COSMIC Settings. The terminal keeps Noto Sans Mono.
 - `overlay/usr/share/sulix/theme/pool-dark.txt` and `pool-light.txt` list the wallpapers for dark and light mode. When someone switches mode, SuliX goes to the first wallpaper in that mode's list, unless the current one is already in it or is their own picture.
 - The first wallpaper on a new system is set in the two `CosmicBackground/v1/all` files. Keep it the same as the first line of `pool-dark.txt`.
 - The login screen reads its wallpaper from `overlay/etc/skel/.local/state/cosmic/com.system76.CosmicBackground/v1/wallpapers` until the first login. COSMIC looks it up by screen name, so the file lists the common ones. Use the same picture there too.
