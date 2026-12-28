@@ -33,9 +33,11 @@ The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's che
 
 ## Option 2: Download it
 
-In this page, click the latest release. There are 2 files. Download them both. Don't move their directories yet.
+Open the [latest release](https://github.com/officialsulix/sulix/releases/latest) and download the two files ending in `.part0` and `.part1`. Keep them both in your Downloads folder.
 
-If you are using Linux, run:
+SuliX is split in two because GitHub limits the size of each file. The commands below join the parts into one ISO file and check that it isn't damaged. They are for v2.5.2.
+
+On Linux, open a terminal and run:
 
 ```
 cd ~/Downloads
@@ -43,7 +45,7 @@ cat SuliX-x86_64.v2.5.2.iso.part0 SuliX-x86_64.v2.5.2.iso.part1 > SuliX-x86_64.v
 echo "83a983f601063d74e00226b4420483e166d0064d22ea52468d2c73371789930b  SuliX-x86_64.v2.5.2.iso" | sha256sum -c
 ```
 
-Or if you're on Windows, run:
+On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
 
 ```
 cd /d "%USERPROFILE%\Downloads"
@@ -51,13 +53,16 @@ copy /b SuliX-x86_64.v2.5.2.iso.part0+SuliX-x86_64.v2.5.2.iso.part1 SuliX-x86_64
 certutil -hashfile SuliX-x86_64.v2.5.2.iso SHA256 | findstr /i "83a983f601063d74e00226b4420483e166d0064d22ea52468d2c73371789930b" && echo OK || echo BROKEN, download both parts again
 ```
 
+If the last line ends with `OK`, the ISO is ready. If not, download both parts again.
+
+Then write the ISO to a USB stick (see below), or choose it as the CD/DVD of a new virtual machine.
 
 ## Put it on a USB stick
 
 Everything on the stick is erased.
 
 - Linux: use Fedora Media Writer ("Select .iso file").
-- Windows: use Rufus, attached to each [release](https://github.com/officialsulix/sulix/releases) from v2.5.1 on. Pick the stick and the ISO, press Start, and choose **DD Image mode** if Rufus asks. The release page has the commands to join the two ISO parts on Windows.
+- Windows: use Rufus, attached to each [release](https://github.com/officialsulix/sulix/releases) from v2.5.1 on. Pick the stick and the ISO, press Start, and choose **DD Image mode** if Rufus asks.
 
 Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 ([source code](https://github.com/pbatard/rufus/tree/v4.16)).
 
