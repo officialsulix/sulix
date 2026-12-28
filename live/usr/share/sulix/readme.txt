@@ -22,3 +22,4 @@ In the terminal:
 - 7zip         packs and unpacks archives. Type: 7z
 - btop         shows what is using your computer. Press q to leave
 - tldr         explains commands with short examples. Type: tldr cp
+- flatpak      installs more apps from Flathub. Type: flatpak search spotify
