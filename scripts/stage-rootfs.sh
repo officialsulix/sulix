@@ -117,6 +117,7 @@ chown -R 0:0 \
   "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/all" \
   "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/same-on-all" \
   "${ROOTFS}/etc/skel/.config/cosmic" \
+  "${ROOTFS}/etc/skel/.local" \
   "${ROOTFS}/etc/hostname" \
   "${ROOTFS}/etc/motd"
 

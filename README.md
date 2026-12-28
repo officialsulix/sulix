@@ -50,6 +50,7 @@ Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
 
 - `overlay/usr/share/sulix/theme/pool-dark.txt` and `pool-light.txt` list the wallpapers for dark and light mode. When someone switches mode, SuliX goes to the first wallpaper in that mode's list, unless the current one is already in it or is their own picture.
 - The first wallpaper on a new system is set in the two `CosmicBackground/v1/all` files. Keep it the same as the first line of `pool-dark.txt`.
+- The login screen reads its wallpaper from `overlay/etc/skel/.local/state/cosmic/com.system76.CosmicBackground/v1/wallpapers` until the first login. COSMIC looks it up by screen name, so the file lists the common ones. Use the same picture there too.
 - The icons are [Universe - Blue](https://github.com/pop-os/cosmic-theme-bundles) by Seth Storm Rosenaa for System76, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Options
