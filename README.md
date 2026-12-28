@@ -3,6 +3,38 @@
 
 SuliX is a Fedora-based system with the COSMIC desktop. This repo holds the scripts, settings and artwork that turn Fedora's official COSMIC live ISO into the SuliX live ISO.
 
+## Install SuliX
+
+**1. Download the two part files** from the [latest release](https://github.com/officialsulix/sulix/releases/latest). They end in `.part0` and `.part1`.
+
+**2. Join them into one ISO file.** These commands are for v2.5.2, so change the number if you downloaded another version.
+
+On Linux, in a terminal:
+
+```
+cd ~/Downloads
+cat SuliX-x86_64.v2.5.2.iso.part0 SuliX-x86_64.v2.5.2.iso.part1 > SuliX-x86_64.v2.5.2.iso
+```
+
+On Windows, in Command Prompt (press Start, type `cmd`, press Enter):
+
+```
+cd /d "%USERPROFILE%\Downloads"
+copy /b SuliX-x86_64.v2.5.2.iso.part0+SuliX-x86_64.v2.5.2.iso.part1 SuliX-x86_64.v2.5.2.iso
+```
+
+The release page also has a command that checks the file joined correctly.
+
+**3. Write it to a USB stick, or use it in a virtual machine.**
+
+- **USB stick on Linux:** use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
+- **USB stick on Windows:** use Rufus, attached to the release. Pick the stick and the ISO, press START, and choose **DD Image mode** if Rufus asks. Everything on the stick is erased.
+- **Virtual machine:** make a new one and choose the ISO as its CD/DVD. SuliX was tested with 5 GB of memory.
+
+**4. Start from the stick or the virtual machine.** SuliX opens without changing your computer. To keep it, open **Install to Hard Drive** on the desktop. Back up your files first.
+
+Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 ([source code](https://github.com/pbatard/rufus/tree/v4.16)).
+
 ## Build it
 
 On Fedora, install the tools once:
@@ -30,15 +62,6 @@ Then run this, without sudo:
 ```
 
 The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.2.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
-
-## Put it on a USB stick
-
-Everything on the stick is erased.
-
-- Linux: use Fedora Media Writer ("Select .iso file").
-- Windows: use Rufus, attached to each [release](https://github.com/officialsulix/sulix/releases) from v2.5.1 on. Pick the stick and the ISO, press Start, and choose **DD Image mode** if Rufus asks. The release page has the commands to join the two ISO parts on Windows.
-
-Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 ([source code](https://github.com/pbatard/rufus/tree/v4.16)).
 
 ## What is where
 
