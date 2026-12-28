@@ -1,0 +1,4 @@
+[Main]
+Product=SuliX
+Version=@VERSION@
+IsFinal=true

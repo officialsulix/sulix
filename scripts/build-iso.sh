@@ -4,9 +4,9 @@
 #   ./scripts/build-iso.sh
 #
 # Needs: fakeroot, fsck.erofs, mkfs.erofs, xorriso, implantisomd5, convert,
-#        python3, rsync, curl
+#        python3, rsync, curl, cpio
 # Reads:  the Fedora ISO (fetched and verified by fetch-base.sh), overlay, assets
-# Writes: work/SuliX-x86_64.v2.5.0.iso and its .sha256
+# Writes: work/SuliX-x86_64.v<VERSION>.iso and its .sha256
 #
 # Set SRC to use a different live root image, for example one changed by hand:
 #   SRC=$PWD/iso-work/squashfs-orig.img ./scripts/build-iso.sh
@@ -16,11 +16,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=${ROOT}/work/build
 BASE_ISO=${ROOT}/work/base/Fedora-COSMIC-Live-45-1.4.x86_64.iso
 BASE_VOLID=Fedora-CSMC-Live-45
-VOLID=SULIX_45_COSMIC
-VERSION=2.5.0
+VERSION=$(cat "${ROOT}/VERSION")
+VOLID=SULIX_${VERSION//./_}
 OUT=${ROOT}/work/SuliX-x86_64.v${VERSION}.iso
 
-for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl; do
+for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl cpio; do
   command -v "$cmd" >/dev/null || { echo "missing ${cmd}" >&2; exit 1; }
 done
 
@@ -54,6 +54,18 @@ if grep -qE "${BASE_VOLID}|Fedora-COSMIC-Live|selinux=0" "$cfg"; then
 fi
 grep -q "root=live:CDLABEL=${VOLID}" "$cfg" || { echo "boot menu does not point at ${VOLID}" >&2; exit 1; }
 
+# The boot screen starts before the live system is opened, so its files also go
+# into the startup image. The kernel reads archives added to the end of it, and
+# later files win.
+echo "adding the boot screen"
+initrd=${BUILD}/initrd
+rm -f "$initrd"
+xorriso -osirrox on -indev "$BASE_ISO" -extract /boot/x86_64/loader/initrd "$initrd" 2>/dev/null
+chmod u+w "$initrd"
+truncate -s %4 "$initrd"
+(cd "$ROOTFS" && find etc/plymouth usr/share/plymouth/themes/sulix | sort \
+  | cpio -o -H newc -R 0:0 --quiet) >> "$initrd"
+
 # Start from Fedora's ISO and replay its boot setup, so xorriso writes boot
 # records and a partition table that fit the new image. Copying the first
 # sectors of another ISO leaves them pointing at the wrong place, and the
@@ -65,9 +77,10 @@ xorriso -indev "$BASE_ISO" -outdev "$OUT" \
   -volid "$VOLID" \
   -map "$cfg" /boot/grub2/grub.cfg \
   -map "$OUT_IMG" /LiveOS/squashfs.img \
-  -chown 0 /boot/grub2/grub.cfg /LiveOS/squashfs.img -- \
-  -chgrp 0 /boot/grub2/grub.cfg /LiveOS/squashfs.img -- \
-  -chmod 0644 /boot/grub2/grub.cfg /LiveOS/squashfs.img --
+  -map "$initrd" /boot/x86_64/loader/initrd \
+  -chown 0 /boot/grub2/grub.cfg /LiveOS/squashfs.img /boot/x86_64/loader/initrd -- \
+  -chgrp 0 /boot/grub2/grub.cfg /LiveOS/squashfs.img /boot/x86_64/loader/initrd -- \
+  -chmod 0644 /boot/grub2/grub.cfg /LiveOS/squashfs.img /boot/x86_64/loader/initrd --
 
 # "Test this media" in the boot menu needs this checksum.
 implantisomd5 "$OUT" >/dev/null
@@ -102,6 +115,6 @@ xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null | grep 'El Torito boot
 checkisomd5 "$OUT" >/dev/null || { echo "media checksum does not match" >&2; exit 1; }
 (cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 
-rm -rf "$ROOTFS" "$OUT_IMG" "${BUILD}/base-squashfs.img"
+rm -rf "$ROOTFS" "$OUT_IMG" "$initrd" "${BUILD}/base-squashfs.img"
 echo "built ${OUT}"
 ls -lh "$OUT"

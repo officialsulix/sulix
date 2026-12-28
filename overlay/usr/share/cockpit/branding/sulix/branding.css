@@ -1,0 +1,35 @@
+/* Logo and colours of the SuliX installer. logo.png is assets/sulix-install.png. */
+#badge {
+    inline-size: 80px;
+    block-size: 80px;
+    background-image: url("logo.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+}
+
+#brand::before {
+    content: "${NAME} <b>${VARIANT}</b>";
+}
+
+.anaconda {
+    --brand-default-light: #6fb1da;
+    --brand-default: #367ba3;
+    --brand-default-dark: #245874;
+
+    /* The installer turns logos white in dark mode. Keep ours in colour. */
+    .logo {
+        background-image: url("logo.png");
+        filter: none !important;
+        mix-blend-mode: normal !important;
+    }
+}
+
+:not(.pf-v6-theme-dark) .anaconda {
+    --pf-t--global--color--brand--default: var(--brand-default);
+    --pf-t--global--color--brand--hover: var(--brand-default-dark);
+}
+
+.pf-v6-theme-dark .anaconda {
+    --pf-t--global--color--brand--default: var(--brand-default-light);
+    --pf-t--global--color--brand--hover: var(--brand-default);
+}

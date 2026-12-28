@@ -36,7 +36,23 @@ convert "${ROOT}/assets/logo.png" -resize 256x256 \
   "${ROOTFS}/usr/share/icons/hicolor/256x256/apps/sulix-logo.png"
 convert "${ROOT}/assets/logo.png" -resize 48x48 \
   "${ROOTFS}/usr/share/icons/hicolor/48x48/apps/sulix-logo.png"
-cp -f "${ROOT}/assets/logo.png" "${ROOTFS}/usr/share/pixmaps/sulix-logo.png"
+install -m 644 "${ROOT}/assets/logo.png" "${ROOTFS}/usr/share/pixmaps/sulix-logo.png"
+
+for size in 48 128 256; do
+  install -d "${ROOTFS}/usr/share/icons/hicolor/${size}x${size}/apps"
+  convert "${ROOT}/assets/sulix-install.png" -resize "${size}x${size}" \
+    "${ROOTFS}/usr/share/icons/hicolor/${size}x${size}/apps/sulix-install.png"
+done
+install -m 644 "${ROOT}/assets/sulix-install.png" \
+  "${ROOTFS}/usr/share/cockpit/branding/sulix/logo.png"
+python3 "${ROOT}/scripts/brand-installer.py" "$ROOTFS"
+bash "${ROOT}/scripts/make-boot-theme.sh" "$ROOTFS"
+
+# VERSION_ID in os-release stays at Fedora's number: package tools read it to
+# find the matching repositories.
+VERSION=$(cat "${ROOT}/VERSION")
+sed -i "s/@VERSION@/${VERSION}/g" \
+  "${ROOTFS}/usr/lib/os-release" "${ROOTFS}/usr/lib/sulix-release" "${ROOTFS}/.buildstamp"
 
 rm -f "${ROOTFS}/etc/skel/.config/cosmic/com.system76.CosmicTheme.Mode/v1/sulix.ron"
 
@@ -44,8 +60,8 @@ if [[ ! -L "${ROOTFS}/etc/hostname" ]]; then
   printf '%s\n' sulix > "${ROOTFS}/etc/hostname"
 fi
 if [[ ! -e "${ROOTFS}/etc/motd" || -f "${ROOTFS}/etc/motd" ]]; then
-  cat > "${ROOTFS}/etc/motd" << 'EOF'
-SuliX 45 (COSMIC)
+  cat > "${ROOTFS}/etc/motd" << EOF
+SuliX v${VERSION}
 Fedora 45 base. SELinux stays on.
 EOF
 fi
@@ -85,6 +101,14 @@ chown -R 0:0 \
   "${ROOTFS}/usr/share/pixmaps/sulix-logo.png" \
   "${ROOTFS}/usr/share/icons/hicolor/256x256/apps/sulix-logo.png" \
   "${ROOTFS}/usr/share/icons/hicolor/48x48/apps/sulix-logo.png" \
+  "${ROOTFS}"/usr/share/icons/hicolor/{48x48,128x128,256x256}/apps/sulix-install.png \
+  "${ROOTFS}/usr/share/cockpit/branding/sulix" \
+  "${ROOTFS}/usr/share/cockpit/anaconda-webui" \
+  "${ROOTFS}/usr/share/applications/liveinst.desktop" \
+  "${ROOTFS}/etc/anaconda/profile.d/sulix.conf" \
+  "${ROOTFS}/.buildstamp" \
+  "${ROOTFS}/usr/share/plymouth/themes/sulix" \
+  "${ROOTFS}/etc/plymouth/plymouthd.conf" \
   "${ROOTFS}/usr/share/icons/Universe - Blue" \
   "${ROOTFS}/usr/lib/systemd/user/sulix-wallpaper.path" \
   "${ROOTFS}/usr/lib/systemd/user/sulix-wallpaper.service" \

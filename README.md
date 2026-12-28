@@ -7,7 +7,7 @@ SuliX is a Fedora-based system with the COSMIC desktop. This repo holds the scri
 On Fedora, install the tools once:
 
 ```
-sudo dnf install fakeroot erofs-utils xorriso isomd5sum ImageMagick rsync python3 curl
+sudo dnf install fakeroot erofs-utils xorriso isomd5sum ImageMagick rsync python3 curl cpio
 ```
 
 Then run this, without sudo:
@@ -16,7 +16,7 @@ Then run this, without sudo:
 ./scripts/build-iso.sh
 ```
 
-The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.0.iso`, with its checksum in a `.sha256` file next to it. For a new release, change `VERSION` in `scripts/build-iso.sh`.
+The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.0.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
 
 ## Put it on a USB stick
 
@@ -28,6 +28,7 @@ Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
 | --- | --- |
 | `scripts/build-iso.sh` | Builds the ISO from start to finish |
 | `scripts/fetch-base.sh` | Downloads and verifies the Fedora ISO |
+| `scripts/make-boot-theme.sh` | Draws the boot screen from the pictures in `assets/boot` |
 | `scripts/stage-rootfs.sh` | Applies the SuliX changes to the system image |
 | `overlay/` | Files copied onto the system as they are |
 | `assets/` | Original artwork |

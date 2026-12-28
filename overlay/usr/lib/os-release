@@ -1,11 +1,11 @@
 NAME="SuliX"
-VERSION="45 (COSMIC)"
+VERSION="v@VERSION@"
 RELEASE_TYPE=stable
 ID=sulix
 ID_LIKE=fedora
 VERSION_ID=45
 VERSION_CODENAME=cosmic
-PRETTY_NAME="SuliX 45 (COSMIC)"
+PRETTY_NAME="SuliX v@VERSION@"
 ANSI_COLOR="0;38;2;79;93;196"
 LOGO=sulix-logo
 CPE_NAME="cpe:/o:fedoraproject:fedora:45"
