@@ -10,6 +10,18 @@ On Fedora, install the tools once:
 sudo dnf install fakeroot erofs-utils xorriso isomd5sum ImageMagick rsync python3 curl cpio
 ```
 
+Or if you're running Ubuntu/Debian, run:
+
+```
+sudo apt install -y fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl cpio
+```
+
+Or Manjaro, CachyOS or Arch:
+
+```
+sudo pacman -S fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl cpio
+```
+
 Then run this, without sudo:
 
 ```
