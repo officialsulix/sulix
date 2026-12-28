@@ -7,19 +7,19 @@ SuliX is a Fedora-based system with the COSMIC desktop. This repo holds the scri
 On Fedora, install the tools once:
 
 ```
-sudo dnf install fakeroot erofs-utils xorriso isomd5sum ImageMagick rsync python3 curl cpio
+sudo dnf install fakeroot erofs-utils xorriso isomd5sum ImageMagick rsync python3 curl cpio rpm
 ```
 
 Or if you're running Ubuntu/Debian, run:
 
 ```
-sudo apt install -y fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl cpio
+sudo apt install -y fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl cpio rpm
 ```
 
 Or Manjaro, CachyOS or Arch:
 
 ```
-sudo pacman -S fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl cpio
+sudo pacman -S fakeroot erofs-utils xorriso isomd5sum imagemagick rsync python3 curl cpio rpm-tools
 ```
 
 Then run this, without sudo:
@@ -28,11 +28,16 @@ Then run this, without sudo:
 ./scripts/build-iso.sh
 ```
 
-The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.0.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
+The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.5.1.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
 
 ## Put it on a USB stick
 
-Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
+Everything on the stick is erased.
+
+- Linux: use Fedora Media Writer ("Select .iso file").
+- Windows: use Rufus, attached to each [release](https://github.com/officialsulix/sulix/releases) from v2.5.1 on. Pick the stick and the ISO, press Start, and choose **DD Image mode** if Rufus asks. The release page has the commands to join the two ISO parts on Windows.
+
+Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 ([source code](https://github.com/pbatard/rufus/tree/v4.16)).
 
 ## What is where
 
@@ -40,6 +45,7 @@ Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
 | --- | --- |
 | `scripts/build-iso.sh` | Builds the ISO from start to finish |
 | `scripts/fetch-base.sh` | Downloads and verifies the Fedora ISO |
+| `scripts/packages.txt` | Extra Fedora packages, downloaded and checked by `fetch-packages.sh` |
 | `scripts/make-boot-theme.sh` | Draws the boot screen from the pictures in `assets/boot` |
 | `scripts/stage-rootfs.sh` | Applies the SuliX changes to the system image |
 | `overlay/` | Files copied onto the system as they are |
@@ -50,7 +56,17 @@ Use Fedora Media Writer ("Select .iso file"). Everything on the stick is erased.
 
 - `overlay/usr/share/sulix/theme/pool-dark.txt` and `pool-light.txt` list the wallpapers for dark and light mode. When someone switches mode, SuliX goes to the first wallpaper in that mode's list, unless the current one is already in it or is their own picture.
 - The first wallpaper on a new system is set in the two `CosmicBackground/v1/all` files. Keep it the same as the first line of `pool-dark.txt`.
+- The login screen reads its wallpaper from `overlay/etc/skel/.local/state/cosmic/com.system76.CosmicBackground/v1/wallpapers` until the first login. COSMIC looks it up by screen name, so the file lists the common ones. Use the same picture there too.
 - The icons are [Universe - Blue](https://github.com/pop-os/cosmic-theme-bundles) by Seth Storm Rosenaa for System76, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Fastfetch
+
+- The logo is `overlay/usr/share/important/fastfetch/sulix-fastfetch`. It is made of text characters, so you can change it in a text editor.
+- `overlay/etc/xdg/fastfetch/config.jsonc` points fastfetch at it for every user. New users also get the `fastfetch` and `clff` (clear, then fastfetch) aliases in `.bashrc`, and fastfetch runs when they open a terminal.
+
+## Readme on the live desktop
+
+`overlay/usr/share/sulix/readme.txt` appears as `readme.txt` on the desktop of the live system, not on an installed one. When you add a package to `scripts/packages.txt`, add it there too.
 
 ## Options
 

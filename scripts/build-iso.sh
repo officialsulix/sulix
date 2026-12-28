@@ -4,7 +4,7 @@
 #   ./scripts/build-iso.sh
 #
 # Needs: fakeroot, fsck.erofs, mkfs.erofs, xorriso, implantisomd5, convert,
-#        python3, rsync, curl, cpio
+#        python3, rsync, curl, cpio, rpm, rpm2cpio
 # Reads:  the Fedora ISO (fetched and verified by fetch-base.sh), overlay, assets
 # Writes: work/SuliX-x86_64.v<VERSION>.iso and its .sha256
 #
@@ -20,11 +20,12 @@ VERSION=$(cat "${ROOT}/VERSION")
 VOLID=SULIX_${VERSION//./_}
 OUT=${ROOT}/work/SuliX-x86_64.v${VERSION}.iso
 
-for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl cpio; do
+for cmd in fakeroot fsck.erofs mkfs.erofs xorriso implantisomd5 checkisomd5 convert python3 rsync curl cpio rpm rpm2cpio; do
   command -v "$cmd" >/dev/null || { echo "missing ${cmd}" >&2; exit 1; }
 done
 
 bash "${ROOT}/scripts/fetch-base.sh"
+bash "${ROOT}/scripts/fetch-packages.sh"
 mkdir -p "$BUILD"
 
 if [[ -z "${SRC:-}" ]]; then

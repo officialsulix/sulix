@@ -23,6 +23,23 @@ else
   fsck.erofs --extract="$ROOTFS" --preserve --xattrs --overwrite "$SRC"
 fi
 
+echo "adding packages"
+# Unpack the files and record them in SuliX's package database, so dnf can update
+# and remove them. rpm --root would need real root. Only for packages without
+# install scripts, which this would skip.
+db=${ROOTFS}/usr/lib/sysimage/rpm
+grep -v '^#' "${ROOT}/scripts/packages.txt" | while read -r _ path; do
+  pkg=${ROOT}/work/packages/$(basename "$path")
+  if [[ -n "$(rpm -qp --nosignature --scripts --triggers --filetriggers "$pkg")" ]]; then
+    echo "$(basename "$pkg") has install scripts, which this build cannot run" >&2
+    exit 1
+  fi
+  rpm2cpio "$pkg" | (cd "$ROOTFS" && cpio -idmu --quiet)
+done
+mapfile -t pkgs < <(awk -v d="${ROOT}/work/packages" '!/^#/ {n = split($2, p, "/"); print d "/" p[n]}' "${ROOT}/scripts/packages.txt")
+rpm --dbpath "$db" --define '_db_backend sqlite' -U --replacepkgs --justdb --noscripts --notriggers --nosignature "${pkgs[@]}"
+rpm --dbpath "$db" --define '_db_backend sqlite' -q fastfetch git-core ImageMagick 7zip
+
 echo "applying overlay"
 # Not cp -a: that also copies the build user's folder permissions onto /usr and /etc.
 # Fixed modes, so private files here don't become unreadable wallpapers in SuliX.
@@ -66,6 +83,23 @@ Fedora 45 base. SELinux stays on.
 EOF
 fi
 
+# New users, including the live one, get this copy.
+bashrc="${ROOTFS}/etc/skel/.bashrc"
+logo=/usr/share/important/fastfetch/sulix-fastfetch
+if ! grep -q '^alias fastfetch=' "$bashrc"; then
+  cat >> "$bashrc" <<EOF
+
+# SuliX logo and system details
+alias fastfetch='fastfetch -l ${logo}'
+alias clff='clear && fastfetch -l ${logo}'
+
+# Show them when a terminal opens. Not in scripts or file copies over SSH, which extra text breaks.
+if [[ \$- == *i* ]]; then
+  fastfetch
+fi
+EOF
+fi
+
 livesys="${ROOTFS}/usr/libexec/livesys/livesys-main"
 sed -i 's/hostnamectl set-hostname "localhost-live"/hostnamectl set-hostname "sulix-live"/' "$livesys"
 if ! grep -q 'sulix/brand-live-session' "$livesys"; then
@@ -97,6 +131,8 @@ chown -R 0:0 \
   "${ROOTFS}/usr/libexec/sulix" \
   "${ROOTFS}/usr/bin/sulix-wallpaper" \
   "${ROOTFS}/usr/share/sulix" \
+  "${ROOTFS}/usr/share/important" \
+  "${ROOTFS}/etc/xdg/fastfetch" \
   "${ROOTFS}/usr/share/backgrounds/sulix" \
   "${ROOTFS}/usr/share/pixmaps/sulix-logo.png" \
   "${ROOTFS}/usr/share/icons/hicolor/256x256/apps/sulix-logo.png" \
@@ -117,6 +153,7 @@ chown -R 0:0 \
   "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/all" \
   "${ROOTFS}/usr/share/cosmic/com.system76.CosmicBackground/v1/same-on-all" \
   "${ROOTFS}/etc/skel/.config/cosmic" \
+  "${ROOTFS}/etc/skel/.local" \
   "${ROOTFS}/etc/hostname" \
   "${ROOTFS}/etc/motd"
 
