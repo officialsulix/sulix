@@ -144,6 +144,10 @@ chown -R 0:0 \
   "${ROOTFS}/etc/anaconda/profile.d/sulix.conf" \
   "${ROOTFS}/.buildstamp" \
   "${ROOTFS}/usr/share/plymouth/themes/sulix" \
+  "${ROOTFS}/usr/share/plymouth/themes/sulix-reboot" \
+  "${ROOTFS}/usr/share/plymouth/themes/sulix-poweroff" \
+  "${ROOTFS}/usr/lib/systemd/system/plymouth-reboot.service.d" \
+  "${ROOTFS}/usr/lib/systemd/system/plymouth-poweroff.service.d" \
   "${ROOTFS}/etc/plymouth/plymouthd.conf" \
   "${ROOTFS}/usr/share/icons/Universe - Blue" \
   "${ROOTFS}/usr/lib/systemd/user/sulix-wallpaper.path" \
