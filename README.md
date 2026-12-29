@@ -1,5 +1,7 @@
 
 <img width="1280" height="800" alt="image" src="https://github.com/user-attachments/assets/8eb48ba4-e957-4919-bac1-37161bd9e040" />
+
+
 # SuliX
 
 SuliX is a Fedora-based system with the COSMIC desktop. This repo holds the scripts, settings and artwork that turn Fedora's official COSMIC live ISO into the SuliX live ISO.
