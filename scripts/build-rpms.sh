@@ -35,10 +35,13 @@ mkdir -p "${desktop}/usr/share/sulix/defaults"
 copy "${ROOT}/packaging/defaults/" "${desktop}/usr/share/sulix/defaults/"
 copy "${ROOT}/packaging/theme" "${desktop}/usr/share/sulix/"
 install -Dm644 "${ROOT}/assets/logo.png" "${desktop}/usr/share/pixmaps/sulix-logo.png"
-for size in 48 256; do
+for size in 48 128 256; do
   icons=${desktop}/usr/share/icons/hicolor/${size}x${size}/apps
   mkdir -p "$icons"
   convert "${ROOT}/assets/logo.png" -resize "${size}x${size}" "${icons}/sulix-logo.png"
+  # The welcome window has the same icon as the installer. It ships in this
+  # package under its own name, so it stays after the installer is gone.
+  convert "${ROOT}/assets/sulix-install.png" -resize "${size}x${size}" "${icons}/sulix-welcome.png"
 done
 # Small copies of the wallpapers, so the welcome window opens quickly.
 mkdir -p "${desktop}/usr/share/sulix/welcome"
