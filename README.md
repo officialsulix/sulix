@@ -98,7 +98,7 @@ An update changes SuliX's own files: name, wallpapers, icons, boot screens and t
 
 ## Welcome window
 
-`overlay/usr/bin/sulix-welcome` opens the first time someone logs in to an installed SuliX. The apps it offers are in the list `APPS` and come from [Flathub](https://flathub.org/). The links are in `LINKS`. The indigo colour of dark and light mode is in the `CosmicTheme` folders in `overlay/etc/skel/.config/cosmic`, made with `cosmic-settings appearance import` from the two files in `packaging/theme`.
+`overlay/usr/bin/sulix-welcome` opens the first time someone logs in to an installed SuliX. The apps it offers are in the list `APPS` and come from [Flathub](https://flathub.org/). The links are in `LINKS`. The indigo colour of dark and light mode is in the `CosmicTheme` folders in `overlay/etc/skel/.config/cosmic`, made with `cosmic-settings appearance import` from the two files in `packaging/theme`. Keep `frosted_panel` off: with round corners it can crash the top bar and dock in a loop that fills the memory ([COSMIC bug](https://github.com/pop-os/cosmic-panel/issues/700)).
 
 ## Fastfetch
 

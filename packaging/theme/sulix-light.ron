@@ -69,7 +69,7 @@
     window_hint: None,
     frosted_windows: true,
     frosted_system_interface: true,
-    frosted_panel: true,
+    frosted_panel: false,
     frosted_applets: true,
     frosted_maximized_apps: false,
     alpha_map: (
