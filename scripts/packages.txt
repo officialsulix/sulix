@@ -1,8 +1,37 @@
-# Fedora 45 packages added on top of the live ISO: SHA256, then the path under
-# https://download.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os/Packages/
-# git-core is git itself; the "git" package adds Perl helpers that need Perl.
-# ImageMagick and 7zip are already in Fedora's COSMIC ISO; the build checks that.
-1a99e9901744f43a3f4d348b96d03facb5f1bff492be7a12039630ca464b42db  f/fastfetch-2.68.1-1.fc45.x86_64.rpm
-41fd531e999a3f2b4c8dc09a6e50cfd7b2b9f3a8c72452a485f9796746ef6999  y/yyjson-0.12.0-3.fc45.x86_64.rpm
-bd13ae1e4152ccd8f5417ddf31c386c0ed536a184d8f4b44fdc54455e427fa82  g/git-core-2.55.0-2.fc45.x86_64.rpm
-84ae6445c75936a5302062f437160dd20151f02d32911064be06138b7ec925d0  r/rsms-inter-fonts-4.1-4.fc45.noarch.rpm
+# What SuliX changes in Fedora's COSMIC system. "+" adds a package, "-" removes one.
+# Packages that nothing else needs go with the ones removed here.
+
+# Everyday apps
++ vlc                # videos and music in nearly every format
++ loupe              # photo viewer
++ snapshot           # camera
++ simple-scan        # scanner
++ gnome-clocks       # alarms and timers
++ timeshift          # save the system, and go back when something breaks
++ fuse-libs          # runs apps that come as an AppImage
+
+# Terminal
++ fastfetch
++ git-core           # git itself; "git" adds helpers nobody needs here
++ ImageMagick
++ 7zip
++ btop               # shows what is using the computer
++ tldr               # short examples for commands: tldr cp
++ wl-clipboard       # copy and paste from the terminal
+
+# Look
++ rsms-inter-fonts
+
+# For developers and servers
+- podman
+- skopeo
+- python3-botocore
+
+# Doubles, and things most people never open
+- nheko                # chat app for Matrix
+- mediawriter          # Fedora Media Writer
+- qt5ct
+- qt6ct
+- qt6-qtwebengine      # only the removed apps used it
+- ibus-typing-booster  # word prediction; typing in other languages stays
+- unicode-ucd

@@ -52,6 +52,7 @@ cat > "${cfg}/all" << EOF
     source: Path("${src}"),
     filter_by_theme: true,
     rotation_frequency: 3600,
+    transition_duration: 500,
     filter_method: Lanczos,
     scaling_mode: Zoom,
     sampling_method: Alphanumeric,

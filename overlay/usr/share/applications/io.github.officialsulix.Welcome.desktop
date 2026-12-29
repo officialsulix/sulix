@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to SuliX
+Comment=Pick your look, get apps and find help
+Exec=sulix-welcome
+Icon=sulix-welcome
+Categories=System;Settings;
+Keywords=theme;wallpaper;apps;help;

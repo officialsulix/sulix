@@ -1,0 +1,5 @@
+#!/bin/bash
+# Put SuliX's settings over the ones that come with Fedora's packages. The
+# sulix-desktop package runs this again whenever an update brings Fedora's back.
+set -euo pipefail
+cp -r --no-preserve=mode,ownership /usr/share/sulix/defaults/usr/. /usr/

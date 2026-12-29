@@ -1,0 +1,362 @@
+#!/usr/bin/python3
+"""The SuliX welcome window: pick a look, get apps, find help.
+
+  sulix-welcome             open it
+  sulix-welcome --autostart open it only on someone's first start
+"""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+
+CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config")
+SHARE = pathlib.Path("/usr/share/sulix")
+DONE = CONFIG / "sulix/welcome-done"
+LIVE = "rd.live.image" in pathlib.Path("/proc/cmdline").read_text()
+
+if "--autostart" in sys.argv and (LIVE or DONE.exists()):
+    sys.exit()
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+
+# Flathub id, name, what it is
+APPS = [
+    ("com.google.Chrome", "Google Chrome", "Web browser"),
+    ("com.discordapp.Discord", "Discord", "Chat and voice"),
+    ("com.spotify.Client", "Spotify", "Music"),
+    ("com.valvesoftware.Steam", "Steam", "Games"),
+    ("org.telegram.desktop", "Telegram", "Messages"),
+    ("com.obsproject.Studio", "OBS Studio", "Record your screen"),
+    ("org.gimp.GIMP", "GIMP", "Edit photos"),
+    ("com.bitwarden.desktop", "Bitwarden", "Password manager"),
+]
+
+LINKS = [
+    ("Website", "News and the wallpaper gallery", "https://sulix.base44.app"),
+    ("YouTube", "SuliX ↗", "https://youtube.com/@sulix.official"),
+    ("Report a problem", "GitHub ↗", "https://github.com/officialsulix/sulix/issues"),
+]
+
+CSS = """
+window.sulix { font-family: Inter, sans-serif; background: #0c0d16; color: #f4f5ff; }
+window.sulix.light { background: #f3f4fb; color: #14162b; }
+.sulix headerbar { background: transparent; box-shadow: none; }
+/* Window buttons like in COSMIC's own apps: thin, without circles. */
+.sulix windowcontrols { border-spacing: 2px; }
+.sulix windowcontrols button { padding: 0; margin: 0; min-width: 32px; min-height: 32px; border-radius: 999px; }
+.sulix windowcontrols button image { background: none; padding: 0; -gtk-icon-size: 16px; }
+.sulix windowcontrols button:hover { background: alpha(currentColor, .1); }
+.sulix .page-title { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+.sulix .lead { font-size: 15px; opacity: .75; }
+.sulix .look, .sulix .wall { padding: 0; border-radius: 14px; background: none; box-shadow: none;
+  outline: 3px solid transparent; outline-offset: 3px; }
+.sulix .wall { border-radius: 10px; }
+.sulix .look:checked, .sulix .wall:checked { outline-color: #8f9cff; }
+.sulix.light .look:checked, .sulix.light .wall:checked { outline-color: #4f5dc4; }
+.sulix .look:focus-visible, .sulix .wall:focus-visible { outline-color: alpha(#8f9cff, .6); }
+.sulix picture { border-radius: 14px; }
+.sulix .wall picture { border-radius: 10px; }
+.sulix .card { background: alpha(currentColor, .07); border-radius: 14px; box-shadow: none; color: inherit; }
+.sulix button.main { background: #8f9cff; color: #0c0d16; font-weight: 600; padding: 10px 28px; border-radius: 999px; }
+.sulix.light button.main { background: #4f5dc4; color: #fff; }
+.sulix button.quiet { padding: 10px 20px; border-radius: 999px; }
+.sulix .card check { margin-left: 14px; }
+.sulix check:checked { background: #6f7df0; color: #fff; }
+.sulix .status { font-size: 13px; opacity: .8; }
+"""
+
+
+def save(path, text):
+    """Write a COSMIC setting in one step, so COSMIC never reads half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".")
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def setting(name, default=""):
+    for base in (CONFIG / "cosmic", pathlib.Path("/usr/share/cosmic")):
+        try:
+            return (base / name).read_text().strip()
+        except OSError:
+            pass
+    return default
+
+
+def pool(dark):
+    names = (SHARE / f"theme/pool-{'dark' if dark else 'light'}.txt").read_text().split()
+    return [n for n in names if (SHARE / f"welcome/{n[:-4]}.jpg").exists()]
+
+
+def picture(name, width):
+    pic = Gtk.Picture.new_for_filename(str(SHARE / f"welcome/{name[:-4]}.jpg"))
+    pic.set_content_fit(Gtk.ContentFit.COVER)
+    pic.set_size_request(width, width * 9 // 16)
+    pic.set_overflow(Gtk.Overflow.HIDDEN)
+    pic.set_can_shrink(True)
+    return Adw.Clamp(maximum_size=width, child=pic)
+
+
+def label(text, *classes, **props):
+    return Gtk.Label(label=text, css_classes=list(classes), wrap=True, justify=Gtk.Justification.CENTER, **props)
+
+
+class Welcome(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Welcome to SuliX", default_width=820, default_height=640)
+        self.add_css_class("sulix")
+        self.busy = False
+        self.dark = setting("com.system76.CosmicTheme.Mode/v1/is_dark", "true") == "true"
+
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, vexpand=True)
+        self.pages = ["look", "apps", "help"]
+        self.stack.add_named(self.look_page(), "look")
+        self.stack.add_named(self.apps_page(), "apps")
+        self.stack.add_named(self.help_page(), "help")
+
+        self.back = Gtk.Button(label="Back", css_classes=["quiet"])
+        self.back.connect("clicked", lambda *_: self.go(-1))
+        self.next = Gtk.Button(css_classes=["main"])
+        self.next.connect("clicked", lambda *_: self.go(1))
+        buttons = Gtk.CenterBox(margin_start=32, margin_end=32, margin_top=12, margin_bottom=24)
+        buttons.set_start_widget(self.back)
+        # In the bottom bar, so a short window can't hide it below the apps.
+        buttons.set_center_widget(self.install)
+        buttons.set_end_widget(self.next)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(Adw.HeaderBar(show_title=False))
+        box.append(self.stack)
+        box.append(buttons)
+        self.set_content(box)
+        self.connect("close-request", self.closing)
+        self.paint()
+        self.update_buttons()
+
+    # Moving around
+
+    def go(self, step):
+        index = self.pages.index(self.stack.get_visible_child_name()) + step
+        if index >= len(self.pages):
+            self.close()
+            return
+        self.stack.set_visible_child_name(self.pages[index])
+        self.update_buttons()
+
+    def update_buttons(self):
+        page = self.stack.get_visible_child_name()
+        self.back.set_visible(page != "look")
+        self.install.set_visible(page == "apps")
+        self.next.set_label({"look": "Next", "apps": "Next", "help": "Start using SuliX"}[page])
+
+    def closing(self, *_):
+        save(DONE, "")
+        if self.busy:
+            # Keep installing; the program ends when the installs do.
+            self.set_visible(False)
+            self.get_application().hold()
+            return True
+        return False
+
+    def page(self, title, lead, content):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=32, margin_end=32)
+        box.append(label(title, "page-title"))
+        box.append(label(lead, "lead", margin_bottom=16))
+        box.append(content)
+        clamp = Adw.Clamp(maximum_size=760, child=box)
+        # A scroll bar that stays visible shows there is more below in a short window.
+        return Gtk.ScrolledWindow(
+            child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER, overlay_scrolling=False)
+
+    # Page 1: look
+
+    def look_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        looks = Gtk.Box(spacing=24, halign=Gtk.Align.CENTER, margin_top=6)
+        group = None
+        for dark, name in ((True, "Dark"), (False, "Light")):
+            button = Gtk.ToggleButton(css_classes=["look"], child=picture(pool(dark)[0], 240), active=dark == self.dark)
+            button.update_property([Gtk.AccessibleProperty.LABEL], [name])
+            button.set_group(group)
+            group = group or button
+            button.connect("toggled", self.pick_look, dark)
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            column.append(button)
+            column.append(Gtk.Label(label=name))
+            looks.append(column)
+        box.append(looks)
+        box.append(label("Wallpaper", "lead"))
+        self.walls = Gtk.FlowBox(
+            selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=4,
+            column_spacing=10, row_spacing=10, halign=Gtk.Align.CENTER, margin_bottom=8,
+        )
+        box.append(self.walls)
+        self.fill_walls()
+        return self.page("Welcome to SuliX", "Pick your look. You can change it any time in Settings.", box)
+
+    def fill_walls(self):
+        self.walls.remove_all()
+        current = setting("com.system76.CosmicBackground/v1/all")
+        names = pool(self.dark)
+        chosen = next((n for n in names if f"/{n}\"" in current), names[0])
+        group = None
+        for name in names:
+            button = Gtk.ToggleButton(css_classes=["wall"], child=picture(name, 128), active=name == chosen)
+            button.update_property([Gtk.AccessibleProperty.LABEL], [f"Wallpaper {name[3:-4]}"])
+            button.set_group(group)
+            group = group or button
+            button.connect("toggled", self.pick_wall, name)
+            self.walls.append(button)
+
+    def pick_look(self, button, dark):
+        if not button.get_active() or dark == self.dark:
+            return
+        self.dark = dark
+        mode = CONFIG / "cosmic/com.system76.CosmicTheme.Mode/v1"
+        save(mode / "auto_switch", "false")
+        save(mode / "is_dark", str(dark).lower())
+        subprocess.run(["sulix-wallpaper", "--match-mode"], check=False)
+        self.fill_walls()
+        self.paint()
+
+    def pick_wall(self, button, name):
+        if button.get_active():
+            subprocess.run(["sulix-wallpaper", name], check=False, stdout=subprocess.DEVNULL)
+
+    def paint(self):
+        (self.remove_css_class if self.dark else self.add_css_class)("light")
+        scheme = Adw.ColorScheme.FORCE_DARK if self.dark else Adw.ColorScheme.FORCE_LIGHT
+        Adw.StyleManager.get_default().set_color_scheme(scheme)
+
+    # Page 2: apps
+
+    def apps_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True)
+        self.checks = {}
+        self.states = {}
+        for i, (app, name, about) in enumerate(APPS):
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+            texts.append(Gtk.Label(label=name, xalign=0, css_classes=["heading"]))
+            state = Gtk.Label(label=about, xalign=0, css_classes=["status"], ellipsize=Pango.EllipsizeMode.END)
+            texts.append(state)
+            row = Gtk.Box(spacing=12, margin_top=12, margin_bottom=12, margin_start=14, margin_end=14)
+            row.append(texts)
+            check = Gtk.CheckButton(child=row, css_classes=["card"], sensitive=not LIVE)
+            check.set_margin_start(0)
+            check.connect("toggled", lambda *_: self.count())
+            self.checks[app], self.states[app] = check, state
+            if os.path.exists(f"/var/lib/flatpak/app/{app}/current"):
+                check.set_active(True)
+                check.set_sensitive(False)
+                state.set_label("Installed")
+            grid.attach(check, i % 2, i // 2, 1, 1)
+        box.append(grid)
+        self.install = Gtk.Button(css_classes=["main"], halign=Gtk.Align.CENTER)
+        self.install.connect("clicked", lambda *_: self.start_install())
+        self.note = label("", "status")
+        box.append(self.note)
+        if LIVE:
+            self.note.set_label("You can get these after installing SuliX on your computer.")
+        self.count()
+        return self.page(
+            "Get your apps", "Tick what you use. There are thousands more in COSMIC Store.", box)
+
+    def picked(self):
+        return [a for a, check in self.checks.items() if check.get_active() and check.get_sensitive()]
+
+    def count(self):
+        number = len(self.picked())
+        self.install.set_label(f"Install {number} app{'' if number == 1 else 's'}" if number else "Install")
+        self.install.set_sensitive(bool(number) and not self.busy)
+
+    def start_install(self):
+        apps = self.picked()
+        self.busy = True
+        for app in apps:
+            self.checks[app].set_sensitive(False)
+            self.states[app].set_label("Waiting")
+        self.note.set_label("You can go on or close this window. The apps keep installing.")
+        self.count()
+        threading.Thread(target=self.run_installs, args=(apps,), daemon=True).start()
+
+    def run_installs(self, apps):
+        for app in apps:
+            GLib.idle_add(self.states[app].set_label, "Installing…")
+            result = subprocess.run(
+                ["flatpak", "install", "--system", "--noninteractive", "-y", "flathub", app],
+                capture_output=True, text=True)
+            if result.returncode:
+                print(app, result.stderr.strip(), file=sys.stderr)
+            GLib.idle_add(self.installed, app, result.returncode == 0)
+        GLib.idle_add(self.all_installed)
+
+    def installed(self, app, ok):
+        self.states[app].set_label("Installed" if ok else "Didn't install. Check your internet and try again.")
+        if not ok:
+            self.checks[app].set_active(False)
+            self.checks[app].set_sensitive(True)
+
+    def all_installed(self):
+        self.busy = False
+        self.note.set_label("")
+        self.count()
+        failed = [a for a, c in self.checks.items() if c.get_sensitive() and "Didn't" in self.states[a].get_label()]
+        if not self.get_visible():
+            note = Gio.Notification.new("Your apps are ready" if not failed else "Some apps didn't install")
+            note.set_body("Find them in the app menu." if not failed else "Open Welcome to SuliX to try again.")
+            self.get_application().send_notification(None, note)
+            GLib.timeout_add_seconds(1, self.get_application().quit)
+
+    # Page 3: help
+
+    def help_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        tips = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["card"])
+        for title, text in (
+            ("Find anything", "Press the Super key (the one with the Windows logo) and type."),
+            ("Stay up to date", "Open COSMIC Store and look under Updates."),
+            ("Save your system", "Timeshift can bring it back if something breaks."),
+        ):
+            tips.append(self.row(title, text))
+        box.append(tips)
+        links = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["card"])
+        for title, text, url in LINKS:
+            row = self.row(title, text)
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.set_activatable(True)
+            row.connect("activated", lambda _, url=url: Gtk.UriLauncher.new(url).launch(self, None, None))
+            links.append(row)
+        box.append(links)
+        return self.page("You're all set", "A few things worth knowing.", box)
+
+    @staticmethod
+    def row(title, text):
+        return Adw.ActionRow(title=title, subtitle=text)
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="io.github.officialsulix.Welcome")
+
+    def do_activate(self):
+        window = self.get_active_window() or next(iter(self.get_windows()), None)
+        if not window:
+            Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "Cosmic")
+            css = Gtk.CssProvider()
+            css.load_from_string(CSS)
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+            window = Welcome(self)
+        window.present()
+
+
+if __name__ == "__main__":
+    App().run([])
