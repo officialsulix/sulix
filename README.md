@@ -45,7 +45,7 @@ On Linux, open a terminal and run:
 ```
 cd ~/Downloads
 cat SuliX-x86_64.v2.6.0.iso.part0 SuliX-x86_64.v2.6.0.iso.part1 > SuliX-x86_64.v2.6.0.iso
-echo "7286435eef3a13dcfb5490885417e53a80c8d8a9dc967c4a1d65a6bc2f230f7c  SuliX-x86_64.v2.6.0.iso" | sha256sum -c
+echo "2d3c3da858b25e3396677d769f01c78e53d10010e2664f610e27dea12f003e2f  SuliX-x86_64.v2.6.0.iso" | sha256sum -c
 ```
 
 On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
@@ -53,7 +53,7 @@ On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
 ```
 cd /d "%USERPROFILE%\Downloads"
 copy /b SuliX-x86_64.v2.6.0.iso.part0+SuliX-x86_64.v2.6.0.iso.part1 SuliX-x86_64.v2.6.0.iso
-certutil -hashfile SuliX-x86_64.v2.6.0.iso SHA256 | findstr /i "7286435eef3a13dcfb5490885417e53a80c8d8a9dc967c4a1d65a6bc2f230f7c" && echo OK || echo BROKEN, download both parts again
+certutil -hashfile SuliX-x86_64.v2.6.0.iso SHA256 | findstr /i "2d3c3da858b25e3396677d769f01c78e53d10010e2664f610e27dea12f003e2f" && echo OK || echo BROKEN, download both parts again
 ```
 
 If the last line ends with `OK`, the ISO is ready. If not, download both parts again.
