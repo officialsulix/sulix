@@ -105,7 +105,9 @@ An update changes SuliX's own files: name, wallpapers, icons, boot screens and t
 
 ## Fastfetch
 
-- The logo is `overlay/usr/share/important/fastfetch/sulix-fastfetch`. It is made of text characters, so you can change it in a text editor.<img width="1280" height="800" alt="114fb8e2fbc6b35db1a697e696a1f1c3_desktop-terminal" src="https://github.com/user-attachments/assets/5ed93d07-f446-4600-b87a-3a3194c40c3e" />
+- The logo is `overlay/usr/share/important/fastfetch/sulix-fastfetch`. It is made of text characters, so you can change it in a text editor.
+
+- <img width="1280" height="800" alt="114fb8e2fbc6b35db1a697e696a1f1c3_desktop-terminal" src="https://github.com/user-attachments/assets/5ed93d07-f446-4600-b87a-3a3194c40c3e" />
 
 - `overlay/etc/xdg/fastfetch/config.jsonc` points fastfetch at it for every user. New users also get the `fastfetch` and `clff` (clear, then fastfetch) aliases in `.bashrc`, and fastfetch runs when they open a terminal.
 
