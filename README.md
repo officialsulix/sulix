@@ -36,7 +36,7 @@ The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's che
 
 ## Option 2: Download it
 
-Open the [latest release](https://github.com/officialsulix/sulix/releases/latest) and download the two files ending in `.part0` and `.part1`, plus the `.sha256` checksum file. Keep them all in your Downloads folder.
+Open the [latest release](https://github.com/officialsulix/sulix/releases/latest) and download the two files ending in `.part0` and `.part1`. Keep them both in your Downloads folder.
 
 SuliX is split in two because GitHub limits the size of each file. The commands below join the parts into one ISO file and check that it isn't damaged. They are for v2.6.5.
 
@@ -45,7 +45,7 @@ On Linux, open a terminal and run:
 ```
 cd ~/Downloads
 cat SuliX-x86_64.v2.6.5.iso.part0 SuliX-x86_64.v2.6.5.iso.part1 > SuliX-x86_64.v2.6.5.iso
-sha256sum -c SuliX-x86_64.v2.6.5.iso.sha256
+echo "c54078a8fd6fa9a365fd3e2495060703acd4e3abd8de5b34533967f3e91883fa  SuliX-x86_64.v2.6.5.iso" | sha256sum -c
 ```
 
 On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
@@ -53,10 +53,10 @@ On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
 ```
 cd /d "%USERPROFILE%\Downloads"
 copy /b SuliX-x86_64.v2.6.5.iso.part0+SuliX-x86_64.v2.6.5.iso.part1 SuliX-x86_64.v2.6.5.iso
-certutil -hashfile SuliX-x86_64.v2.6.5.iso SHA256
+certutil -hashfile SuliX-x86_64.v2.6.5.iso SHA256 | findstr /i "c54078a8fd6fa9a365fd3e2495060703acd4e3abd8de5b34533967f3e91883fa" && echo OK || echo BROKEN, download both parts again
 ```
 
-Compare the hash printed by `certutil` with the one in `SuliX-x86_64.v2.6.5.iso.sha256`. If it matches, the ISO is ready. If not, download both parts again.
+It must end with `OK`. If not, download both parts again.
 
 Then write the ISO to a USB stick (see below), or choose it as the CD/DVD of a new virtual machine.
 
