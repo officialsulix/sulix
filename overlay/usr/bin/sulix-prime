@@ -1,0 +1,87 @@
+#!/bin/bash
+# PRIME offload helper for hybrid Intel/AMD + NVIDIA laptops on SuliX.
+#
+#   sulix-prime status        show hybrid GPU and driver state
+#   sulix-prime run CMD...    run one app on the NVIDIA GPU
+#   sudo sulix-prime enable   set Wayland/EGL env vars for the whole session
+#   sudo sulix-prime disable  remove those env vars
+set -euo pipefail
+
+orig_args=("$@")
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-prime: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+profile=/etc/profile.d/sulix-nvidia-prime.sh
+
+need_root() {
+  if [[ $EUID -ne 0 ]]; then
+    command -v sudo >/dev/null 2>&1 || die "run this with sudo"
+    exec sudo "$0" "${orig_args[@]}"
+  fi
+}
+
+usage() {
+  cat << 'EOF'
+Usage: sulix-prime COMMAND [ARGUMENTS]
+
+Commands:
+  status          Show detected GPUs and offload readiness
+  run CMD...      Launch a single app on the NVIDIA GPU
+  enable          Set session-wide EGL/GL env vars (needs sudo, log out/in)
+  disable         Remove the session-wide env vars (needs sudo)
+  help            Show this help
+
+Example: sulix-prime run glxinfo -B
+EOF
+}
+
+do_status() {
+  say "SuliX PRIME status"
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn 2>/dev/null | grep -iE 'VGA|3D|Display' | sed 's/^/  /'
+  fi
+  if [[ -d /proc/driver/nvidia/gpus ]]; then
+    say "  NVIDIA driver: loaded"
+  else
+    say "  NVIDIA driver: not loaded (try: sudo sulix-nvidia install)"
+  fi
+  if [[ -f "$profile" ]]; then
+    say "  Session env:   enabled (${profile})"
+  else
+    say "  Session env:   off (per-app offload still works with 'sulix-prime run')"
+  fi
+  say "  Wayland hint:  run 'sulix-nvidia wayland' if modesetting is off"
+}
+
+case "${1:-status}" in
+  status) shift; do_status "$@" ;;
+  run)
+    shift
+    (($#)) || die "give a command to run (e.g. sulix-prime run glxinfo -B)"
+    exec env __NV_PRIME_RENDER_OFFLOAD=1 \
+             __GLX_VENDOR_LIBRARY_NAME=nvidia \
+             GBM_BACKEND=nvidia-drm \
+             LIBVA_DRIVER_NAME=nvidia "$@"
+    ;;
+  enable)
+    shift
+    need_root
+    cat > "$profile" << 'EOF'
+# Set by sulix-prime for hybrid NVIDIA graphics on Wayland.
+export __GLX_VENDOR_LIBRARY_NAME=nvidia
+export GBM_BACKEND=nvidia-drm
+export LIBVA_DRIVER_NAME=nvidia
+EOF
+    chmod 644 "$profile"
+    say "Enabled. Log out and back in for the environment to apply."
+    ;;
+  disable)
+    shift
+    need_root
+    rm -f "$profile"
+    say "Disabled. Log out and back in for the change to apply."
+    ;;
+  help|-h|--help) usage ;;
+  *) warn "unknown command: $1"; usage >&2; exit 2 ;;
+esac

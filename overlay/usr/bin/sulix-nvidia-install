@@ -1,0 +1,4 @@
+#!/bin/bash
+# Shortcut for: sulix-nvidia install
+here=$(cd "$(dirname "$0")" && pwd)
+exec "${here}/sulix-nvidia" install "$@"

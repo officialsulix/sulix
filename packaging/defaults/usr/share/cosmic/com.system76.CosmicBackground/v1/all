@@ -1,6 +1,6 @@
 (
     output: "all",
-    source: Path("/usr/share/backgrounds/sulix/bg-drkblu.png"),
+    source: Path("/usr/share/backgrounds/sulix/bg-vlt.png"),
     filter_by_theme: true,
     rotation_frequency: 3600,
     transition_duration: 500,

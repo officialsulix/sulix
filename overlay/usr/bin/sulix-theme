@@ -1,0 +1,161 @@
+#!/bin/bash
+# Switch COSMIC's light/dark mode together with a matching SuliX wallpaper.
+#
+#   sulix-theme              show the current mode and wallpaper
+#   sulix-theme light        switch to light mode (and a light wallpaper)
+#   sulix-theme dark         switch to dark mode (and a dark wallpaper)
+#   sulix-theme toggle       flip between light and dark
+#   sulix-theme next [mode]  pick the next wallpaper in a pool
+#   sulix-theme list [mode]  show wallpapers in a pool
+#   sulix-theme help
+set -euo pipefail
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-theme: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+conf="${XDG_CONFIG_HOME:-${HOME}/.config}/cosmic"
+bgdir=/usr/share/backgrounds/sulix
+mode_file="${conf}/com.system76.CosmicTheme.Mode/v1/is_dark"
+bg_file="${conf}/com.system76.CosmicBackground/v1/all"
+
+# SuliX light and dark wallpaper pools, in order.
+default_light=(bg-blu.png bg-grn.png bg-grnblu.png bg-yllw.png bg-yllwgrn.png bg-red.png)
+default_dark=(bg-vlt.png bg-ndg.png bg-drkblu.png bg-orng.png)
+
+pool() {
+  local mode=$1 file
+  for file in "/usr/share/sulix/theme/pool-${mode}.txt" \
+              "/usr/share/sulix/theme/pool-sulix-${mode}.txt"; do
+    if [[ -f "$file" ]]; then
+      mapfile -t chosen < <(grep -vE '^[[:space:]]*(#|$)' "$file")
+      ((${#chosen[@]})) && { printf '%s\n' "${chosen[@]}"; return 0; }
+    fi
+  done
+  if [[ "$mode" == dark ]]; then
+    printf '%s\n' "${default_dark[@]}"
+  else
+    printf '%s\n' "${default_light[@]}"
+  fi
+}
+
+current_mode() {
+  local val
+  val=$(cat "$mode_file" 2>/dev/null || cat "/usr/share/cosmic/com.system76.CosmicTheme.Mode/v1/is_dark" 2>/dev/null || true)
+  [[ "$val" == true ]] && echo dark || echo light
+}
+
+current_wallpaper() {
+  local src
+  src=$(cat "$bg_file" 2>/dev/null || cat "/usr/share/cosmic/com.system76.CosmicBackground/v1/all" 2>/dev/null || true)
+  sed -n 's/.*Path("\([^"]*\)").*/\1/p' <<< "$src" | head -n1
+}
+
+set_mode() {
+  local mode=$1
+  mkdir -p "$(dirname "$mode_file")"
+  [[ "$mode" == dark ]] && printf 'true' > "$mode_file" || printf 'false' > "$mode_file"
+}
+
+apply_wallpaper() {
+  local name=$1 src="${bgdir}/$1"
+  [[ -f "$src" ]] || die "wallpaper not found: ${src}"
+  if [[ -x /usr/bin/sulix-wallpaper ]]; then
+    /usr/bin/sulix-wallpaper "$name" >/dev/null
+  else
+    local cfg="${conf}/com.system76.CosmicBackground/v1"
+    mkdir -p "$cfg"
+    cat > "${cfg}/all" << EOF
+(
+    output: "all",
+    source: Path("${src}"),
+    filter_by_theme: true,
+    rotation_frequency: 3600,
+    transition_duration: 500,
+    filter_method: Lanczos,
+    scaling_mode: Zoom,
+    sampling_method: Alphanumeric,
+)
+EOF
+    printf '%s\n' true > "${cfg}/same-on-all"
+  fi
+}
+
+in_pool() {
+  local name=$1 item
+  while read -r item; do
+    [[ "$item" == "$name" ]] && return 0
+  done
+  return 1
+}
+
+switch_to() {
+  local mode=$1 current name
+  set_mode "$mode"
+  current=$(current_wallpaper)
+  current=${current##*/}
+  if ! in_pool "$current" < <(pool "$mode"); then
+    name=$(pool "$mode" | head -n1)
+    apply_wallpaper "$name"
+    say "${mode} mode, wallpaper ${name}"
+  else
+    say "${mode} mode, kept your wallpaper ${current}"
+  fi
+}
+
+usage() {
+  cat << 'EOF'
+Usage: sulix-theme [COMMAND]
+
+Commands:
+  (none)           Show the current mode and wallpaper
+  light            Switch to light mode and its first wallpaper
+  dark             Switch to dark mode and its first wallpaper
+  toggle           Flip between light and dark
+  next [mode]      Cycle to the next wallpaper in the current mode's pool
+  list [mode]      List the wallpapers in a pool
+  help             Show this help
+EOF
+}
+
+case "${1:-status}" in
+  status)
+    say "Mode:      $(current_mode)"
+    say "Wallpaper: $(current_wallpaper | sed "s|^${bgdir}/||")"
+    ;;
+  light|dark)
+    switch_to "$1"
+    ;;
+  toggle)
+    [[ "$(current_mode)" == dark ]] && switch_to light || switch_to dark
+    ;;
+  next)
+    mode=${2:-$(current_mode)}
+    mapfile -t items < <(pool "$mode")
+    ((${#items[@]})) || die "empty pool for ${mode}"
+    current=$(current_wallpaper)
+    current=${current##*/}
+    next=${items[0]}
+    for ((i=0; i<${#items[@]}; i++)); do
+      if [[ "${items[$i]}" == "$current" ]]; then
+        next=${items[$(((i + 1) % ${#items[@]}))]}
+        break
+      fi
+    done
+    apply_wallpaper "$next"
+    say "${next}"
+    ;;
+  list)
+    mode=${2:-$(current_mode)}
+    say "SuliX ${mode} wallpapers:"
+    while read -r item; do say "  ${item}"; done < <(pool "$mode")
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    warn "unknown command: $1"
+    usage >&2
+    exit 2
+    ;;
+esac

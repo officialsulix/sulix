@@ -32,31 +32,31 @@ Then run this. It needs `sudo` because it installs and removes packages inside t
 sudo ./scripts/build-iso.sh
 ```
 
-The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.6.0.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
+The first run downloads Fedora's ISO (3.3 GB) and checks it against Fedora's checksum. You need about 20 GB of free disk space. The result is `work/SuliX-x86_64.v2.6.5.iso`, with its checksum in a `.sha256` file next to it. For a new release, change the number in `VERSION`: it goes into the file name, the system name and the installer.
 
 ## Option 2: Download it
 
-Open the [latest release](https://github.com/officialsulix/sulix/releases/latest) and download the two files ending in `.part0` and `.part1`. Keep them both in your Downloads folder.
+Open the [latest release](https://github.com/officialsulix/sulix/releases/latest) and download the two files ending in `.part0` and `.part1`, plus the `.sha256` checksum file. Keep them all in your Downloads folder.
 
-SuliX is split in two because GitHub limits the size of each file. The commands below join the parts into one ISO file and check that it isn't damaged. They are for v2.6.0.
+SuliX is split in two because GitHub limits the size of each file. The commands below join the parts into one ISO file and check that it isn't damaged. They are for v2.6.5.
 
 On Linux, open a terminal and run:
 
 ```
 cd ~/Downloads
-cat SuliX-x86_64.v2.6.0.iso.part0 SuliX-x86_64.v2.6.0.iso.part1 > SuliX-x86_64.v2.6.0.iso
-echo "2d3c3da858b25e3396677d769f01c78e53d10010e2664f610e27dea12f003e2f  SuliX-x86_64.v2.6.0.iso" | sha256sum -c
+cat SuliX-x86_64.v2.6.5.iso.part0 SuliX-x86_64.v2.6.5.iso.part1 > SuliX-x86_64.v2.6.5.iso
+sha256sum -c SuliX-x86_64.v2.6.5.iso.sha256
 ```
 
 On Windows, open Command Prompt (press Start, type `cmd`, press Enter) and run:
 
 ```
 cd /d "%USERPROFILE%\Downloads"
-copy /b SuliX-x86_64.v2.6.0.iso.part0+SuliX-x86_64.v2.6.0.iso.part1 SuliX-x86_64.v2.6.0.iso
-certutil -hashfile SuliX-x86_64.v2.6.0.iso SHA256 | findstr /i "2d3c3da858b25e3396677d769f01c78e53d10010e2664f610e27dea12f003e2f" && echo OK || echo BROKEN, download both parts again
+copy /b SuliX-x86_64.v2.6.5.iso.part0+SuliX-x86_64.v2.6.5.iso.part1 SuliX-x86_64.v2.6.5.iso
+certutil -hashfile SuliX-x86_64.v2.6.5.iso SHA256
 ```
 
-If the last line ends with `OK`, the ISO is ready. If not, download both parts again.
+Compare the hash printed by `certutil` with the one in `SuliX-x86_64.v2.6.5.iso.sha256`. If it matches, the ISO is ready. If not, download both parts again.
 
 Then write the ISO to a USB stick (see below), or choose it as the CD/DVD of a new virtual machine.
 
@@ -79,6 +79,8 @@ Rufus 4.16 is the unmodified official file by Pete Batard, licensed under GPLv3 
 | `scripts/make-boot-theme.sh` | Draws the boot screen from the pictures in `assets/boot` |
 | `scripts/build-rpms.sh` | Builds the two SuliX packages, `sulix-release` and `sulix-desktop` |
 | `scripts/stage-rootfs.sh` | Applies the SuliX changes to the system image |
+| `scripts/check-iso.sh` | Joins ISO parts and checks the checksum, GPT/EFI and El Torito records |
+| `scripts/lint-overlay.sh` | Checks the shell and Python scripts in `overlay/` and `scripts/` |
 | `overlay/` | Files that go into the `sulix-desktop` package as they are |
 | `packaging/` | SuliX's name and version, the settings it puts over Fedora's, and how the packages are made |
 | `live/` | Files only the live system needs |
@@ -110,6 +112,24 @@ An update changes SuliX's own files: name, wallpapers, icons, boot screens and t
 - <img width="1280" height="800" alt="114fb8e2fbc6b35db1a697e696a1f1c3_desktop-terminal" src="https://github.com/user-attachments/assets/5ed93d07-f446-4600-b87a-3a3194c40c3e" />
 
 - `overlay/etc/xdg/fastfetch/config.jsonc` points fastfetch at it for every user. New users also get the `fastfetch` and `clff` (clear, then fastfetch) aliases in `.bashrc`, and fastfetch runs when they open a terminal.
+
+## Helper commands
+
+The scripts in `overlay/usr/bin/` are small commands for an installed SuliX system. Full details are in `overlay/usr/share/sulix/helpers/README.md` and `overlay/usr/share/sulix/nvidia/README.md`.
+
+| Command | What it does |
+| --- | --- |
+| `sulix-nvidia` | NVIDIA driver: `status`, `install`, `remove`, `secureboot`, `wayland` |
+| `sulix-update` | Timeshift snapshot, then RPM and Flatpak updates, plus a reboot check |
+| `sulix-snapshot` | Timeshift wrapper: `take`, `list`, `restore` |
+| `sulix-info` / `sulix-doctor` | System report: hardware, disk, driver, Secure Boot, failed services |
+| `sulix-theme` | Switch COSMIC light/dark mode and wallpaper together, or cycle a pool |
+| `sulix-backup` / `sulix-persist` | Save and restore settings and dotfiles, or carry them on a USB stick |
+| `sulix-prime` | Hybrid GPU offload: `status`, `run CMD`, `enable`, `disable` |
+| `sulix-firstboot` | Post-install checklist with the exact commands for the next steps |
+| `sulix-grub-theme` | Build a GRUB boot menu theme from a SuliX background |
+
+For NVIDIA, `sudo sulix-nvidia install` enables RPM Fusion, installs `akmod-nvidia`, enrolls the Secure Boot key if needed and sets up `nvidia-drm` modesetting for COSMIC. Shortcuts: `sulix-nvidia-{status,install,remove,secureboot}`.
 
 ## Readme on the live desktop
 

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Shortcut for: sulix-nvidia remove
+here=$(cd "$(dirname "$0")" && pwd)
+exec "${here}/sulix-nvidia" remove "$@"

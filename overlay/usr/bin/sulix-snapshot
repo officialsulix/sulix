@@ -1,0 +1,84 @@
+#!/bin/bash
+# Friendly Timeshift wrapper for SuliX.
+#
+#   sulix-snapshot take ["note"]   create an on-demand snapshot
+#   sulix-snapshot list            list saved snapshots
+#   sulix-snapshot restore [ID]    restore a snapshot (interactive without ID)
+#   sulix-snapshot help
+set -euo pipefail
+
+orig_args=("$@")
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-snapshot: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+usage() {
+  cat << 'EOF'
+Usage: sulix-snapshot COMMAND [ARGUMENTS]
+
+Commands:
+  take ["note"]     Create an on-demand Timeshift snapshot
+  list              List existing snapshots
+  restore [ID]      Restore a snapshot (asks which one if ID is omitted)
+  help              Show this help
+
+Run take and restore with sudo.
+EOF
+}
+
+is_live() {
+  grep -qw 'rd.live.image' /proc/cmdline 2>/dev/null ||
+    grep -q 'root=live:' /proc/cmdline 2>/dev/null
+}
+
+need_root() {
+  if [[ $EUID -ne 0 ]]; then
+    command -v sudo >/dev/null 2>&1 || die "run this with sudo"
+    exec sudo "$0" "${orig_args[@]}"
+  fi
+}
+
+check_timeshift() {
+  command -v timeshift >/dev/null 2>&1 || die "Timeshift is not installed (sudo dnf install timeshift)"
+  if [[ ! -f /etc/timeshift/timeshift.json ]]; then
+    die "Timeshift is not configured yet; open Timeshift once and choose a snapshot location"
+  fi
+}
+
+case "${1:-help}" in
+  take)
+    shift
+    need_root
+    is_live && die "snapshots of the live image are not saved after reboot"
+    check_timeshift
+    note=$*
+    [[ -n "$note" ]] || note="Manual SuliX snapshot"
+    say "Creating snapshot: ${note}"
+    timeshift --create --comments "$note" --tags O --scripted
+    ;;
+  list)
+    shift
+    check_timeshift
+    timeshift --list
+    ;;
+  restore)
+    shift
+    need_root
+    is_live && die "restore an installed SuliX system, not the live session"
+    check_timeshift
+    if (( $# )); then
+      warn "restoring snapshot $1 replaces your current system; make sure important files are backed up"
+      timeshift --restore --snapshot "$1" --scripted
+    else
+      timeshift --restore
+    fi
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    warn "unknown command: $1"
+    usage >&2
+    exit 2
+    ;;
+esac

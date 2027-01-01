@@ -1,0 +1,4 @@
+#!/bin/bash
+# Shortcut for: sulix-info
+here=$(cd "$(dirname "$0")" && pwd)
+exec "${here}/sulix-info" "$@"

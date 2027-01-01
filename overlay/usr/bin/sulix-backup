@@ -1,0 +1,88 @@
+#!/bin/bash
+# Save and restore your SuliX settings and dotfiles.
+#
+#   sulix-backup save [folder]         save into ~/SuliX-backup/DATE (or folder)
+#   sulix-backup list [folder]         show saved backups
+#   sulix-backup restore <archive>     unpack a .tar.gz back into your home
+#   sulix-backup help
+set -euo pipefail
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-backup: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+default_root="${HOME}/SuliX-backup"
+items=(
+  .config/cosmic
+  .local/state/cosmic
+  .config/fastfetch
+  .config/systemd/user
+  .local/share/applications
+  .local/bin
+  .bashrc
+  .profile
+  .ssh
+)
+
+usage() {
+  cat << 'EOF'
+Usage: sulix-backup COMMAND [ARGUMENTS]
+
+Commands:
+  save [folder]       Save COSMIC settings and dotfiles to a timestamped folder
+  list [folder]       List saved backups (default: ~/SuliX-backup)
+  restore <archive>   Restore a .tar.gz archive into your home directory
+  help                Show this help
+
+Private keys under ~/.ssh are included with their original permissions.
+EOF
+}
+
+do_save() {
+  local root=${1:-$default_root}
+  local stamp dest archive manifest present=() item
+  stamp=$(date +%Y-%m-%d-%H%M)
+  dest="${root}/${stamp}"
+  mkdir -p "$dest"
+  archive="${dest}/sulix-dotfiles.tar.gz"
+  for item in "${items[@]}"; do
+    [[ -e "${HOME}/${item}" ]] && present+=("$item")
+  done
+  ((${#present[@]})) || die "nothing to back up in ${HOME}"
+  tar -C "$HOME" -czf "$archive" "${present[@]}"
+  {
+    say "SuliX backup: ${stamp}"
+    say "Host: $(hostname)"
+    say "System: $(. /etc/os-release; echo "${PRETTY_NAME:-unknown}")"
+    say "User: $(id -un)"
+    say "Contents: ${present[*]}"
+    command -v rpm >/dev/null 2>&1 && rpm -qa | sort
+  } > "${dest}/manifest.txt"
+  say "Saved ${#present[@]} item(s) to ${archive}"
+  say "Manifest: ${dest}/manifest.txt"
+}
+
+do_list() {
+  local root=${1:-$default_root}
+  [[ -d "$root" ]] || { say "No backups in ${root}"; return 0; }
+  find "$root" -maxdepth 2 -name 'sulix-dotfiles.tar.gz' -printf '%p  %s bytes\n' | sort
+}
+
+do_restore() {
+  local archive=${1:-}
+  [[ -n "$archive" && -f "$archive" ]] || die "give a valid archive: sulix-backup restore /path/to/sulix-dotfiles.tar.gz"
+  local reply
+  say "This will overwrite matching files in ${HOME}."
+  read -r -p "Continue? [y/N] " reply || return 0
+  [[ "$reply" =~ ^[Yy] ]] || { say "Cancelled."; return 0; }
+  tar -C "$HOME" -xzf "$archive"
+  say "Restored. Log out and back in for COSMIC to pick up the settings."
+}
+
+case "${1:-help}" in
+  save)    shift; do_save "$@" ;;
+  list)    shift; do_list "$@" ;;
+  restore) shift; do_restore "$@" ;;
+  help|-h|--help) usage ;;
+  *) warn "unknown command: $1"; usage >&2; exit 2 ;;
+esac

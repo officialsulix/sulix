@@ -1,13 +1,12 @@
 {
-  "bg-ndg.png": { "name": "Indigo", "light": false, "dark": true },
-  "bg-drkblu.png": { "name": "Blue", "light": false, "dark": true },
   "bg-blu.png": { "name": "Cyan", "light": true, "dark": false },
-  "bg-grnblu.png": { "name": "Lime", "light": true, "dark": false },
   "bg-grn.png": { "name": "Green", "light": true, "dark": false },
-  "bg-orng.png": { "name": "Amber", "light": false, "dark": true },
-  "bg-pnk.png": { "name": "Rose", "light": true, "dark": false },
+  "bg-grnblu.png": { "name": "Lime", "light": true, "dark": false },
+  "bg-yllw.png": { "name": "Gold", "light": true, "dark": false },
+  "bg-yllwgrn.png": { "name": "Chartreuse", "light": true, "dark": false },
   "bg-red.png": { "name": "Crimson", "light": true, "dark": false },
   "bg-vlt.png": { "name": "Violet", "light": false, "dark": true },
-  "bg-yllw.png": { "name": "Gold", "light": true, "dark": false },
-  "bg-yllwgrn.png": { "name": "Chartreuse", "light": true, "dark": false }
+  "bg-ndg.png": { "name": "Indigo", "light": false, "dark": true },
+  "bg-drkblu.png": { "name": "Blue", "light": false, "dark": true },
+  "bg-orng.png": { "name": "Amber", "light": false, "dark": true }
 }

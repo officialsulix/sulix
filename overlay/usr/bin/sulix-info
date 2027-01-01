@@ -1,0 +1,97 @@
+#!/bin/bash
+# One-command overview of a SuliX system, for troubleshooting and fastfetch fans.
+#
+#   sulix-info            print a short report
+#   sulix-info --updates  also list pending RPM and Flatpak updates
+#   sulix-info --brief    just the essentials
+set -euo pipefail
+
+say() { printf '%s\n' "$*"; }
+hr()  { printf '%s\n' '----------------------------------------'; }
+
+updates=0 brief=0
+while (( $# )); do
+  case $1 in
+    --updates|-u) updates=1 ;;
+    --brief|-b)   brief=1 ;;
+    -h|--help)
+      say "Usage: sulix-info [--brief] [--updates]"
+      exit 0
+      ;;
+    *) printf 'sulix-info: unknown option: %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+kv() { printf '  %-14s %s\n' "$1:" "$2"; }
+
+hr
+say "SuliX system info"
+hr
+kv "System" "$(. /etc/os-release; echo "${PRETTY_NAME:-unknown}")"
+kv "Kernel" "$(uname -r)"
+kv "Host" "$(hostname)"
+kv "Uptime" "$(uptime -p 2>/dev/null || uptime)"
+kv "Session" "${XDG_SESSION_TYPE:-unknown} (${XDG_CURRENT_DESKTOP:-unknown})"
+
+if (( ! brief )); then
+  say ""
+  say "Disk"
+  df -h / /home 2>/dev/null | awk 'NR==1 || $6 == "/" || $6 == "/home"' | sed 's/^/  /'
+fi
+
+say ""
+say "Graphics"
+if command -v lspci >/dev/null 2>&1; then
+  lspci -nn 2>/dev/null | grep -iE 'VGA|3D|Display' | sed 's/^/  /' || say "  none detected"
+fi
+if command -v sulix-nvidia >/dev/null 2>&1; then
+  sulix-nvidia status 2>/dev/null | grep -E '^(GPU|Secure Boot|MOK key|Module|Wayland):' | sed 's/^/  /'
+fi
+
+if (( ! brief )); then
+  say ""
+  say "Secure Boot & snapshots"
+  if command -v mokutil >/dev/null 2>&1; then
+    kv "Secure Boot" "$(mokutil --sb-state 2>/dev/null | head -n1 || echo unknown)"
+  fi
+  if command -v timeshift >/dev/null 2>&1; then
+    snaps=$(timeshift --list 2>/dev/null | grep -c '^    [A-Z]' || true)
+    kv "Timeshift" "${snaps:-0} snapshot(s)"
+  fi
+  if command -v flatpak >/dev/null 2>&1; then
+    kv "Flatpak apps" "$(flatpak list --app --columns=application 2>/dev/null | grep -c . || true)"
+  fi
+fi
+
+if (( updates )); then
+  say ""
+  say "Pending updates"
+  dnf list --upgrades 2>/dev/null | sed -n '/^Upgraded Packages/,$p' | sed 's/^/  /' || say "  none"
+  if command -v flatpak >/dev/null 2>&1; then
+    flatpak update --noninteractive 2>/dev/null | grep -i 'installing\|updating' | sed 's/^/  /' || true
+  fi
+fi
+
+if (( ! brief )); then
+  say ""
+  say "Failed services"
+  failed=$(systemctl --failed --no-legend 2>/dev/null | grep -c . || true)
+  user_failed=$(systemctl --user --failed --no-legend 2>/dev/null | grep -c . || true)
+  kv "System" "${failed:-0}"
+  kv "User" "${user_failed:-0}"
+  if (( ${failed:-0} + ${user_failed:-0} > 0 )); then
+    systemctl --failed --no-pager 2>/dev/null | sed 's/^/  /'
+    systemctl --user --failed --no-pager 2>/dev/null | sed 's/^/  /'
+  fi
+
+  say ""
+  say "Recent kernel errors"
+  journalctl -k -p err -b --no-pager -n 8 2>/dev/null | sed 's/^/  /' || say "  none"
+
+  say ""
+  say "SuliX helpers"
+  find /usr/bin -maxdepth 1 -type f -name 'sulix-*' -printf '%f\n' 2>/dev/null |
+    sort | paste -sd' ' - | fold -s -w 72 | sed 's/^/  /'
+fi
+hr

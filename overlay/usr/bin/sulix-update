@@ -1,0 +1,97 @@
+#!/bin/bash
+# Update SuliX: RPMs and Flatpaks, with a Timeshift snapshot first.
+#
+#   sulix-update             take a snapshot and update everything
+#   sulix-update --check     show what would be updated, change nothing
+#   sulix-update --yes       do not ask for confirmation
+set -euo pipefail
+
+orig_args=("$@")
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-update: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+is_live() {
+  grep -qw 'rd.live.image' /proc/cmdline 2>/dev/null ||
+    grep -q 'root=live:' /proc/cmdline 2>/dev/null
+}
+
+check=0 yes=0
+while (( $# )); do
+  case $1 in
+    --check|-c) check=1 ;;
+    --yes|-y)   yes=1 ;;
+    -h|--help)
+      say "Usage: sulix-update [--check] [--yes]"
+      say "  --check  only list pending updates"
+      say "  --yes    skip confirmation"
+      exit 0
+      ;;
+    *) die "unknown option: $1" ;;
+  esac
+  shift
+done
+
+is_live && die "you are in the live SuliX session; updates cannot be saved there"
+
+if [[ $EUID -ne 0 && $check -eq 0 ]]; then
+  command -v sudo >/dev/null 2>&1 || die "run this with sudo"
+  exec sudo "$0" "${orig_args[@]}"
+fi
+
+# Run Flatpak as the desktop user even when dnf needed sudo.
+flatpak_user=${SUDO_USER:-${USER:-}}
+run_flatpak() {
+  (( $# )) || return 0
+  if [[ -n "$flatpak_user" && "$flatpak_user" != root && $EUID -eq 0 ]]; then
+    sudo -u "$flatpak_user" -- flatpak "$@"
+  else
+    flatpak "$@"
+  fi
+}
+
+if (( check )); then
+  say "Pending RPM updates:"
+  dnf list --upgrades 2>/dev/null || say "  (none or dnf unavailable)"
+  if command -v flatpak >/dev/null 2>&1; then
+    say ""
+    say "Pending Flatpak updates:"
+    run_flatpak update --noninteractive 2>&1 | sed -n '/The following updates are available/,$p' || true
+  fi
+  exit 0
+fi
+
+if (( ! yes )); then
+  read -r -p "Update SuliX now? [y/N] " reply || exit 0
+  [[ "$reply" =~ ^[Yy] ]] || { say "Cancelled."; exit 0; }
+fi
+
+# A snapshot before updating makes a bad update easy to undo.
+if command -v sulix-snapshot >/dev/null 2>&1 && command -v timeshift >/dev/null 2>&1; then
+  say "Taking a Timeshift snapshot before updating..."
+  sulix-snapshot take "Before SuliX update" || warn "snapshot failed; continuing with the update"
+fi
+
+say "Updating Fedora packages..."
+dnf --refresh upgrade
+
+if command -v flatpak >/dev/null 2>&1; then
+  say "Updating Flatpaks..."
+  run_flatpak update --noninteractive || warn "Flatpak update failed"
+fi
+
+say ""
+say "Checking whether a reboot is needed..."
+needs_reboot=0
+if dnf needs-restarting -r 2>/dev/null; then
+  :
+else
+  needs_reboot=1
+fi
+
+if (( needs_reboot )); then
+  say "A reboot is recommended so the new kernel and libraries take effect."
+else
+  say "No reboot needed right now."
+fi
+say "Done."

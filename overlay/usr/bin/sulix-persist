@@ -1,0 +1,75 @@
+#!/bin/bash
+# Save your live SuliX customisations to a USB stick, or load them later.
+#
+#   sulix-persist save [folder]   save settings to a USB stick (or folder)
+#   sulix-persist load [folder]   restore settings from that stick/folder
+#   sulix-persist help
+set -euo pipefail
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-persist: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+archive_name=sulix-live-settings.tar.gz
+items=(.config/cosmic .local/state/cosmic .config/fastfetch .bashrc .profile)
+
+usage() {
+  cat << 'EOF'
+Usage: sulix-persist COMMAND [FOLDER]
+
+Commands:
+  save [folder]   Save live-session settings to a mounted USB stick (or folder)
+  load [folder]   Restore those settings on a live boot or installed system
+  help            Show this help
+
+With no folder given, the first writable /run/media/$USER/* stick is used.
+EOF
+}
+
+pick_target() {
+  if (( $# )); then
+    printf '%s\n' "$1"
+    return 0
+  fi
+  local dir
+  for dir in /run/media/"${USER}"/* /media/"${USER}"/*; do
+    [[ -d "$dir" && -w "$dir" ]] && { printf '%s\n' "$dir"; return 0; }
+  done
+  return 1
+}
+
+do_save() {
+  local target archive present=() item
+  if ! target=$(pick_target "$@"); then
+    die "no writable USB stick found; plug one in or give a folder path"
+  fi
+  for item in "${items[@]}"; do
+    [[ -e "${HOME}/${item}" ]] && present+=("$item")
+  done
+  ((${#present[@]})) || die "no settings found to save in ${HOME}"
+  archive="${target}/${archive_name}"
+  tar -C "$HOME" -czf "$archive" "${present[@]}"
+  say "Saved ${#present[@]} setting(s) to ${archive}"
+  say "Keep the stick safe and run 'sulix-persist load' after installing SuliX."
+}
+
+do_load() {
+  local target archive reply
+  if ! target=$(pick_target "$@"); then
+    die "no USB stick found; give the folder containing ${archive_name}"
+  fi
+  archive="${target}/${archive_name}"
+  [[ -f "$archive" ]] || die "no ${archive_name} in ${target}"
+  say "This will overwrite matching settings in ${HOME}."
+  read -r -p "Continue? [y/N] " reply || return 0
+  [[ "$reply" =~ ^[Yy] ]] || { say "Cancelled."; return 0; }
+  tar -C "$HOME" -xzf "$archive"
+  say "Restored. Log out and back in for COSMIC to apply your settings."
+}
+
+case "${1:-help}" in
+  save) shift; do_save "$@" ;;
+  load) shift; do_load "$@" ;;
+  help|-h|--help) usage ;;
+  *) warn "unknown command: $1"; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,90 @@
+#!/bin/bash
+# Post-install checklist for a freshly installed SuliX system.
+# Read-only by default: it reports what to do next and prints the exact commands.
+set -euo pipefail
+
+say()  { printf '%s\n' "$*"; }
+note() { printf '  -> %s\n' "$*"; }
+
+is_live() {
+  grep -qw 'rd.live.image' /proc/cmdline 2>/dev/null ||
+    grep -q 'root=live:' /proc/cmdline 2>/dev/null
+}
+
+say "Welcome to SuliX!"
+say "================="
+if is_live; then
+  note "You are in the live session. Open 'Install to Hard Drive' to keep SuliX."
+fi
+say ""
+
+say "1. System"
+say "   $(. /etc/os-release; echo "${PRETTY_NAME:-SuliX}") on $(uname -r)"
+say "   Disk space on /: $(df -h / | awk 'NR==2 {print $4 " free"}')"
+updates=$(dnf list --upgrades 2>/dev/null | grep -c '\.fc[0-9]' || true)
+if (( ${updates:-0} > 0 )); then
+  note "${updates} package update(s) waiting: sudo sulix-update"
+else
+  note "Packages are up to date."
+fi
+
+say ""
+say "2. Graphics"
+has_nvidia=0
+if command -v lspci >/dev/null 2>&1; then
+  has_nvidia=$(lspci -nn 2>/dev/null | grep -ic NVIDIA || true)
+fi
+if (( has_nvidia > 0 )); then
+  if [[ -r /proc/driver/nvidia/version ]]; then
+    note "NVIDIA proprietary driver is active."
+  else
+    note "NVIDIA GPU found but the proprietary driver is not active."
+    note "Install it with: sudo sulix-nvidia install"
+    if command -v mokutil >/dev/null 2>&1; then
+      mokutil --sb-state 2>/dev/null | grep -qi enabled &&
+        note "Secure Boot is on; you will enroll the akmods key (MOK) on reboot."
+    fi
+  fi
+else
+  note "No NVIDIA GPU detected; Fedora's default graphics stack is in use."
+fi
+
+say ""
+say "3. Secure Boot"
+if command -v mokutil >/dev/null 2>&1; then
+  sb=$(mokutil --sb-state 2>/dev/null | head -n1 || echo "unknown")
+  say "   ${sb}"
+else
+  say "   mokutil not installed"
+fi
+
+say ""
+say "4. Apps and Flatpak"
+if command -v flatpak >/dev/null 2>&1; then
+  if flatpak remotes 2>/dev/null | grep -qw flathub; then
+    note "Flathub is ready. Browse apps with: flatpak search <name>"
+  else
+    note "Add Flathub for extra apps: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo"
+  fi
+fi
+
+say ""
+say "5. Backups and snapshots"
+if command -v timeshift >/dev/null 2>&1; then
+  if [[ -f /etc/timeshift/timeshift.json ]]; then
+    note "Take a first snapshot: sudo sulix-snapshot take \"After installing SuliX\""
+  else
+    note "Open Timeshift once to choose a snapshot location."
+  fi
+fi
+note "Save your settings before reinstalling: sulix-backup save"
+
+say ""
+say "6. Make it yours"
+note "sulix-theme light|dark|toggle|next   switch theme and wallpaper"
+note "sulix-wallpaper                      choose a SuliX wallpaper"
+note "sulix-nvidia status                  check NVIDIA driver"
+note "sulix-update                         update SuliX safely"
+note "sulix-info                           system report"
+say ""
+say "Have fun with SuliX!"

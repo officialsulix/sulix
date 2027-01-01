@@ -1,0 +1,4 @@
+#!/bin/bash
+# Shortcut for: sulix-nvidia status
+here=$(cd "$(dirname "$0")" && pwd)
+exec "${here}/sulix-nvidia" status "$@"

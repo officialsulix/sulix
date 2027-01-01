@@ -1,0 +1,392 @@
+#!/bin/bash
+# SuliX helpers for the NVIDIA proprietary driver on Fedora.
+#
+#   sulix-nvidia status          show GPU, driver, Secure Boot and Wayland state
+#   sulix-nvidia install         install the RPM Fusion driver and set it up
+#   sulix-nvidia remove          remove the driver and go back to nouveau
+#   sulix-nvidia secureboot      enroll the akmods signing key (MOK)
+#   sulix-nvidia wayland         set up nvidia-drm modeset / EGL for COSMIC
+#   sulix-nvidia help            show this help
+#
+# install options: --open (open kernel modules), --cuda, --vaapi, --yes
+# These helpers are for an installed SuliX system, not the read-only live ISO.
+set -euo pipefail
+
+orig_args=("$@")
+mok_key=/etc/pki/akmods/certs/public_key.der
+modprobe_conf=/etc/modprobe.d/sulix-nvidia.conf
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'sulix-nvidia: %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+usage() {
+  cat << 'EOF'
+Usage: sulix-nvidia COMMAND [OPTIONS]
+
+Commands:
+  status       Show the NVIDIA GPU, installed driver, Secure Boot and Wayland state
+  install      Enable RPM Fusion and install the NVIDIA akmod driver
+  remove       Remove the NVIDIA driver and its configuration
+  secureboot   Enroll the akmods signing key in the MOK list
+  wayland      Enable nvidia-drm modesetting and EGL for COSMIC (Wayland)
+  help         Show this help
+
+Options for install:
+  --open       Use akmod-nvidia-open (open kernel modules, Turing and newer)
+  --cuda       Also install the CUDA user-space libraries (nvidia-smi, NVENC/NVDEC)
+  --vaapi      Also install libva-nvidia-driver for hardware video decode
+  --yes        Do not ask for confirmation
+
+Shortcuts: sulix-nvidia-status, sulix-nvidia-install,
+           sulix-nvidia-remove, sulix-nvidia-secureboot
+
+Run the install, remove, secureboot and wayland commands with sudo.
+EOF
+}
+
+need_root() {
+  if [[ $EUID -ne 0 ]]; then
+    if command -v sudo >/dev/null 2>&1; then
+      exec sudo "$0" "${orig_args[@]}"
+    fi
+    die "this command needs root; run it with sudo"
+  fi
+}
+
+is_live() {
+  grep -qw 'rd.live.image' /proc/cmdline 2>/dev/null ||
+    grep -q 'root=live:' /proc/cmdline 2>/dev/null
+}
+
+check_not_live() {
+  if is_live; then
+    die "you are in the live SuliX session. Install SuliX first; packages installed in the live image disappear on reboot."
+  fi
+}
+
+fedora_version() {
+  if command -v rpm >/dev/null 2>&1; then
+    rpm -E %fedora 2>/dev/null
+  else
+    sed -n 's/^VERSION_ID=//p' /etc/os-release 2>/dev/null | tr -d '"'
+  fi
+}
+
+check_fedora() {
+  if [[ ! -f /etc/fedora-release ]] && ! grep -qi '^ID_LIKE=.*fedora' /etc/os-release 2>/dev/null; then
+    die "these helpers are meant for Fedora-based systems like SuliX"
+  fi
+  [[ -n "$(fedora_version)" ]] || die "cannot determine the Fedora version"
+}
+
+has_nvidia_gpu() {
+  command -v lspci >/dev/null 2>&1 &&
+    lspci -nn 2>/dev/null | grep -iq 'NVIDIA'
+}
+
+confirm() {
+  local reply
+  read -r -p "$* [y/N] " reply || return 1
+  [[ "$reply" =~ ^[Yy] ]]
+}
+
+sb_enabled() {
+  command -v mokutil >/dev/null 2>&1 &&
+    mokutil --sb-state 2>/dev/null | grep -qi '^SecureBoot enabled'
+}
+
+mok_status() {
+  local out
+  if [[ ! -f "$mok_key" ]]; then
+    printf 'no akmods signing key found\n'
+  elif [[ ! -x "$(command -v mokutil 2>/dev/null)" ]]; then
+    printf 'mokutil not installed\n'
+  else
+    out=$(mokutil --test-key "$mok_key" 2>&1 || true)
+    if grep -qi 'already enrolled' <<< "$out"; then
+      printf 'enrolled\n'
+    elif grep -qi 'not enrolled' <<< "$out"; then
+      printf 'pending enrollment (reboot needed)\n'
+    else
+      printf 'unknown (%s)\n' "$(head -n1 <<< "$out")"
+    fi
+  fi
+}
+
+ensure_key() {
+  if [[ ! -f "$mok_key" ]]; then
+    if command -v kmodgenca >/dev/null 2>&1; then
+      say "Generating the akmods signing key..."
+      kmodgenca -a
+    else
+      die "the akmods signing key is missing; install akmods and mokutil first"
+    fi
+  fi
+  [[ -f "$mok_key" ]] || die "missing ${mok_key}"
+}
+
+enable_rpmfusion() {
+  local ver free nonfree
+  ver=$(fedora_version)
+  free="https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${ver}.noarch.rpm"
+  nonfree="https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${ver}.noarch.rpm"
+  if dnf repolist --enabled 2>/dev/null | grep -q 'rpmfusion-nonfree'; then
+    say "RPM Fusion is already enabled."
+  else
+    say "Enabling RPM Fusion for Fedora ${ver}..."
+    dnf install -y "$free" "$nonfree"
+  fi
+}
+
+ensure_modeset() {
+  local parm override
+  parm=$(modinfo -p nvidia_drm 2>/dev/null | grep '^modeset:' || true)
+  override=$(grep -rhE '^[[:space:]]*options[[:space:]]+nvidia-drm[[:space:]]' \
+    /etc/modprobe.d /usr/lib/modprobe.d 2>/dev/null || true)
+
+  if grep -qE 'modeset[[:space:]]*=[[:space:]]*0' /proc/cmdline 2>/dev/null ||
+     grep -qE 'modeset[[:space:]]*=[[:space:]]*0' <<< "$override"; then
+    warn "nvidia-drm modeset is disabled; setting it to 1 in ${modprobe_conf}"
+    mkdir -p "$(dirname "$modprobe_conf")"
+    printf 'options nvidia-drm modeset=1\n' > "$modprobe_conf"
+    return 1
+  fi
+
+  if [[ -n "$parm" ]] && ! grep -qE 'default[[:space:]]*=[[:space:]]*1' <<< "$parm"; then
+    say "Enabling nvidia-drm modeset for Wayland in ${modprobe_conf}..."
+    mkdir -p "$(dirname "$modprobe_conf")"
+    printf 'options nvidia-drm modeset=1\n' > "$modprobe_conf"
+    return 1
+  fi
+
+  say "nvidia-drm modesetting is enabled by default."
+  return 0
+}
+
+do_status() {
+  local line pkgs
+  say "SuliX NVIDIA driver status"
+  say "---------------------------"
+
+  if command -v lspci >/dev/null 2>&1; then
+    line=$(lspci -nn 2>/dev/null | grep -i 'NVIDIA' || true)
+    if [[ -n "$line" ]]; then
+      say "GPU:        $(head -n1 <<< "$line")"
+    else
+      say "GPU:        no NVIDIA PCI device detected"
+    fi
+  else
+    say "GPU:        lspci not available (pciutils)"
+  fi
+
+  if command -v mokutil >/dev/null 2>&1; then
+    say "Secure Boot: $(mokutil --sb-state 2>/dev/null | head -n1 || echo unknown)"
+    say "MOK key:     $(mok_status)"
+  else
+    say "Secure Boot: unknown (mokutil not installed)"
+  fi
+
+  pkgs=$(rpm -qa 2>/dev/null | grep -E '^(akmod-nvidia|kmod-nvidia|xorg-x11-drv-nvidia|libva-nvidia-driver)' | sort || true)
+  if [[ -n "$pkgs" ]]; then
+    say "Packages:"
+    while read -r line; do say "  ${line}"; done <<< "$pkgs"
+  else
+    say "Packages:   none (using Fedora's default driver)"
+  fi
+
+  if [[ -r /proc/driver/nvidia/version ]]; then
+    say "Module:     $(tail -n1 /proc/driver/nvidia/version)"
+  elif grep -qw 'nvidia' /proc/modules 2>/dev/null; then
+    say "Module:     nvidia loaded"
+  else
+    say "Module:     nvidia not loaded"
+  fi
+
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    line=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null | head -n1 || true)
+    [[ -n "$line" ]] && say "nvidia-smi: ${line}"
+  fi
+
+  if grep -qE 'modeset[[:space:]]*=[[:space:]]*0' /proc/cmdline 2>/dev/null; then
+    say "Wayland:    nvidia-drm.modeset=0 on kernel command line"
+  else
+    parm=$(modinfo -p nvidia_drm 2>/dev/null | grep '^modeset:' || true)
+    if [[ -n "$parm" ]] && grep -qE 'default[[:space:]]*=[[:space:]]*1' <<< "$parm"; then
+      say "Wayland:    nvidia-drm modeset enabled by default"
+    elif [[ -f "$modprobe_conf" ]]; then
+      say "Wayland:    modeset enabled by ${modprobe_conf}"
+    else
+      say "Wayland:    modeset not confirmed (run sulix-nvidia wayland)"
+    fi
+  fi
+  say "Session:    ${XDG_SESSION_TYPE:-unknown}"
+}
+
+do_secureboot() {
+  if [[ "${1:-}" == -h || "${1:-}" == --help || "${1:-}" == help ]]; then
+    usage; return 0
+  fi
+  need_root
+  check_not_live
+
+  if ! command -v mokutil >/dev/null 2>&1; then
+    say "Installing mokutil..."
+    dnf install -y mokutil
+  fi
+  if ! sb_enabled; then
+    say "Secure Boot is disabled; no MOK enrollment is needed."
+    return 0
+  fi
+
+  ensure_key
+  local out
+  out=$(mokutil --test-key "$mok_key" 2>&1 || true)
+  if grep -qi 'already enrolled' <<< "$out"; then
+    say "The akmods signing key is already enrolled."
+    return 0
+  fi
+
+  say "Secure Boot is enabled, so the NVIDIA kernel module must be signed by an enrolled key."
+  say "Importing ${mok_key}..."
+  say "Choose a short one-time password; you will enter it in the blue MOK Manager screen after rebooting."
+  mokutil --import "$mok_key"
+  say ""
+  say "Next: reboot now, press a key when the MOK Manager countdown appears, choose"
+  say "Enroll MOK -> Continue -> Yes, enter the password you just set, then Reboot."
+  say "After SuliX starts again, run: sudo akmods --force --rebuild"
+}
+
+do_wayland() {
+  if [[ "${1:-}" == -h || "${1:-}" == --help || "${1:-}" == help ]]; then
+    usage; return 0
+  fi
+  need_root
+  check_not_live
+  check_fedora
+
+  if ! command -v dnf >/dev/null 2>&1; then
+    die "dnf is required to install EGL libraries"
+  fi
+  if ! rpm -q egl-gbm >/dev/null 2>&1; then
+    say "Installing egl-gbm for Wayland/GBM..."
+    dnf install -y egl-gbm
+  fi
+
+  local changed=0
+  ensure_modeset || changed=1
+  if (( changed )); then
+    say "Reboot to apply the nvidia-drm modeset option."
+  else
+    say "COSMIC's Wayland session can use the NVIDIA driver as is."
+  fi
+  say "For hardware video decode, install libva-nvidia-driver and set LIBVA_DRIVER_NAME=nvidia."
+}
+
+do_install() {
+  local open=0 cuda=0 vaapi=0 yes=0
+  while (( $# )); do
+    case $1 in
+      --open)  open=1 ;;
+      --cuda)  cuda=1 ;;
+      --vaapi) vaapi=1 ;;
+      --yes|-y) yes=1 ;;
+      -h|--help|help) usage; return 0 ;;
+      *) die "unknown option: $1 (try: sulix-nvidia help)" ;;
+    esac
+    shift
+  done
+
+  need_root
+  check_not_live
+  check_fedora
+
+  if ! has_nvidia_gpu; then
+    warn "no NVIDIA PCI device was found"
+    if (( ! yes )) && ! confirm "Install the driver anyway?"; then
+      say "Cancelled."
+      return 0
+    fi
+  fi
+
+  if rpm -q akmod-nvidia >/dev/null 2>&1 && rpm -q akmod-nvidia-open >/dev/null 2>&1; then
+    die "both akmod-nvidia and akmod-nvidia-open are installed; remove one before continuing"
+  fi
+
+  enable_rpmfusion
+
+  local akmod=akmod-nvidia
+  (( open )) && akmod=akmod-nvidia-open
+  local -a pkgs=("$akmod")
+  (( cuda ))  && pkgs+=(xorg-x11-drv-nvidia-cuda)
+  (( vaapi )) && pkgs+=(libva-nvidia-driver)
+
+  say "Installing ${pkgs[*]}..."
+  dnf install -y "${pkgs[@]}"
+  dnf mark user "$akmod" 2>/dev/null || true
+
+  if sb_enabled; then
+    say ""
+    say "Secure Boot is enabled. Setting up the akmods signing key..."
+    ensure_key
+    local out
+    out=$(mokutil --test-key "$mok_key" 2>&1 || true)
+    if ! grep -qi 'already enrolled' <<< "$out"; then
+      warn "the MOK key is not enrolled yet; the driver will not load until you enroll it and reboot"
+      if (( yes )); then
+        say "Run 'sudo sulix-nvidia secureboot' before rebooting."
+      else
+        do_secureboot
+      fi
+    fi
+  fi
+
+  say "Building the NVIDIA kernel module for $(uname -r)..."
+  if command -v akmods >/dev/null 2>&1; then
+    akmods --force --rebuild || akmods --force
+  else
+    warn "akmods not found; the module will be built when akmods runs"
+  fi
+
+  ensure_modeset || true
+
+  say ""
+  say "Done. Reboot SuliX, then check with: sulix-nvidia status"
+  say "If Secure Boot asked you to enroll a key, finish MOK Manager first."
+}
+
+do_remove() {
+  if [[ "${1:-}" == -h || "${1:-}" == --help || "${1:-}" == help ]]; then
+    usage; return 0
+  fi
+  need_root
+  check_not_live
+
+  local -a pkgs=()
+  mapfile -t pkgs < <(rpm -qa 2>/dev/null |
+    grep -E '^(akmod-nvidia|kmod-nvidia|xorg-x11-drv-nvidia)' | sort || true)
+
+  if (( ${#pkgs[@]} == 0 )); then
+    say "No NVIDIA driver packages are installed."
+    rm -f "$modprobe_conf"
+    return 0
+  fi
+
+  say "Removing ${#pkgs[@]} NVIDIA driver package(s)..."
+  dnf remove -y "${pkgs[@]}"
+  rm -f "$modprobe_conf"
+  if command -v akmods >/dev/null 2>&1; then
+    akmods --force 2>/dev/null || true
+  fi
+  say "Done. Reboot to load Fedora's default driver again."
+}
+
+case "${1:-help}" in
+  status)     shift; do_status "$@" ;;
+  install)    shift; do_install "$@" ;;
+  remove)     shift; do_remove "$@" ;;
+  secureboot) shift; do_secureboot "$@" ;;
+  wayland)    shift; do_wayland "$@" ;;
+  help|-h|--help) usage ;;
+  *) warn "unknown command: $1"; usage >&2; exit 2 ;;
+esac
